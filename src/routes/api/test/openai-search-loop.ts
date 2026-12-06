@@ -3,12 +3,20 @@
  * Not used by the Radar monitoring engine.
  */
 import { createFileRoute } from "@tanstack/react-router";
-import { LOOP_TEST_PROMPT, runOpenAiSearchLoop } from "@/lib/search/openai-search-loop.server";
+import { authorizeAdminRequest } from "@/lib/auth/admin-request.server";
 
 export const Route = createFileRoute("/api/test/openai-search-loop")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        const denied = await authorizeAdminRequest(request, {
+          supabaseUrl: process.env["SUPABASE_URL"],
+          supabasePublishableKey: process.env["SUPABASE_PUBLISHABLE_KEY"],
+          allowedUserId: process.env["RADAR_ADMIN_USER_ID"],
+        });
+        if (denied) return denied;
+
+        const { LOOP_TEST_PROMPT, runOpenAiSearchLoop } = await import("@/lib/search/openai-search-loop.server");
         let prompt = LOOP_TEST_PROMPT;
         try {
           const body = (await request.json()) as { prompt?: unknown };

@@ -3,12 +3,20 @@
  * POST { prompt: string } -> structured OpenAI web-search result + telemetry.
  */
 import { createFileRoute } from "@tanstack/react-router";
-import { ROLEX_TEST_PROMPT, runOpenAiWebSearchPoc } from "@/lib/search/openai-web-search.server";
+import { authorizeAdminRequest } from "@/lib/auth/admin-request.server";
 
 export const Route = createFileRoute("/api/test/openai-web-search")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        const denied = await authorizeAdminRequest(request, {
+          supabaseUrl: process.env["SUPABASE_URL"],
+          supabasePublishableKey: process.env["SUPABASE_PUBLISHABLE_KEY"],
+          allowedUserId: process.env["RADAR_ADMIN_USER_ID"],
+        });
+        if (denied) return denied;
+
+        const { ROLEX_TEST_PROMPT, runOpenAiWebSearchPoc } = await import("@/lib/search/openai-web-search.server");
         let prompt = ROLEX_TEST_PROMPT;
         try {
           const body = (await request.json()) as { prompt?: unknown };
