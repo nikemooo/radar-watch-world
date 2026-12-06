@@ -3,7 +3,7 @@
 - [x] Steg 1 kod och rapport: stäng oskyddade monitoring-endpoints, rapportera databasfel, spärra OpenAI-fallback och verifiera tester/förhandsvisning.
 - [x] Publicerat skydd, borttaget gammalt huvudjobb 2, skapat skyddat huvudjobb 4; publicerad app och cron-adress ger 401 utan/fel hemlighet.
 - [x] Pausat dev-jobbet 3 reversibelt enligt godkännande.
-- [ ] Verifiera nytt cron-anrop och verklig svepstart — inga olåsta radars förfallna före 16:55 UTC; väntar på tillstånd att tidigarelägga testkontots USD/EUR-radar en gång.
+- [ ] Verifiera nytt cron-anrop och verklig svepstart — användaren godkände engångstest av interna testkontots USD/EUR; endast dess nästa körtid tidigareläggs, utan ändring av cron eller andra radars.
 - [ ] Steg 2: planer, intervall, kvoter och lås — inväntar användarens ”fortsätt” och godkännande före paus/låsändring.
 - [ ] Steg 3: driftstatus och ärlig analysstatus — inväntar användarens ”fortsätt”.
 - [ ] Steg 4: förslag på kostnadsjournal och budget, ingen implementation utan godkännande — inväntar steg 3.
