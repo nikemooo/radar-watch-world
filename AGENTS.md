@@ -9,5 +9,5 @@
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
 
-- Monitoring HTTP handlers authenticate through `monitoring/endpoint.server.ts` before loading privileged modules; its request-scoped database observer throws and retains query failures even if an engine catches them, so cron cannot report healthy work after database errors.
+- Monitoring HTTP handlers authenticate operator credentials or the generated managed-cron helper through `monitoring/endpoint.server.ts` before loading privileged modules; missing/invalid credentials return 401 and its request-scoped database observer retains query failures even if an engine catches them, so cron cannot report healthy work after database errors.
 - Search callers label their research purpose through `search/fallback-policy.server.ts`; paid OpenAI fallback is opt-in for discovery and excluded from event/market research because it supplies no reliable publication timestamps.
