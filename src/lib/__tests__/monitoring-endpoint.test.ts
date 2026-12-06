@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { monitoringEndpoint } from "@/lib/monitoring/endpoint.server";
@@ -22,6 +22,10 @@ const request = (token?: string) => new Request("https://radar.test/api/public/m
   headers: token ? { "x-reap-secret": token } : {},
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); databaseFetch.mockReset(); });
+beforeEach(() => {
+  vi.stubEnv("LOVABLE_CRON_SECRET", "");
+  vi.stubEnv("LOVABLE_CRON_SECRET_PREVIOUS", "");
+});
 
 describe("monitoring endpoints fail closed", () => {
   it.each(["tick", "reap", "resume"] as const)("%s: missing server secret returns 401 and never invokes work", async (endpoint) => {
@@ -42,6 +46,27 @@ describe("monitoring endpoints fail closed", () => {
     const work = vi.fn(async () => Response.json({ started: 0 }));
     expect((await monitoringEndpoint(request(fixtureCredential), "tick", work)).status).toBe(200);
     expect(work).toHaveBeenCalledOnce();
+  });
+  it("managed cron credential authorizes work without an operator secret", async () => {
+    vi.stubEnv("MONITORING_REAP_SECRET", "");
+    vi.stubEnv("LOVABLE_CRON_SECRET", "managed-test-fixture");
+    const work = vi.fn(async () => Response.json({ started: 0 }));
+    const req = new Request("https://radar.test/api/public/monitoring/tick", {
+      method: "POST", headers: { authorization: "Bearer managed-test-fixture" },
+    });
+    expect((await monitoringEndpoint(req, "tick", work)).status).toBe(200);
+    expect(work).toHaveBeenCalledOnce();
+  });
+  it("invalid managed credential returns 401 without invoking work", async () => {
+    vi.stubEnv("MONITORING_REAP_SECRET", "");
+    vi.stubEnv("LOVABLE_CRON_SECRET", "managed-test-fixture");
+    const work = vi.fn(async () => Response.json({ started: 1 }));
+    const req = new Request("https://radar.test/api/public/monitoring/tick", {
+      method: "POST", headers: { authorization: "Bearer incorrect-managed-fixture" },
+    });
+    expect((await monitoringEndpoint(req, "tick", work)).status).toBe(401);
+    expect(work).not.toHaveBeenCalled();
+    expect(databaseFetch).not.toHaveBeenCalled();
   });
   it.each([
     ["future JWT", "JWT issued at future", "jwt_issued_at_future"],

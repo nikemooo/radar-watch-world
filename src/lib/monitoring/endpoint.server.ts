@@ -1,17 +1,18 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { observeMonitoringDatabase, type MonitoringDb } from "./database-health.server";
+import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
 
 /** Authenticate before loading any database or monitoring modules. */
-export function authenticateMonitoringRequest(request: Request): Response | null {
+export async function authenticateMonitoringRequest(request: Request): Promise<Response | null> {
   const secret = process.env["MONITORING_REAP_SECRET"];
   const provided = request.headers.get("x-reap-secret") ??
     request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
-  if (!secret || !provided) return new Response("Unauthorized", { status: 401 });
   const digest = (value: string) => createHash("sha256").update(value, "utf8").digest();
-  if (!timingSafeEqual(digest(secret), digest(provided))) {
-    return new Response("Unauthorized", { status: 401 });
+  if (secret && provided && timingSafeEqual(digest(secret), digest(provided))) {
+    return null;
   }
-  return null;
+  const cronDenied = await authenticateCronRequest(request);
+  return cronDenied ? new Response("Unauthorized", { status: 401 }) : null;
 }
 
 /** Never turn a failed database operation into a healthy scheduler response. */
@@ -20,7 +21,7 @@ export async function monitoringEndpoint(
   endpoint: "tick" | "reap" | "resume",
   work: (db: MonitoringDb) => Promise<Response>,
 ): Promise<Response> {
-  const denied = authenticateMonitoringRequest(request);
+  const denied = await authenticateMonitoringRequest(request);
   if (denied) return denied;
   let databaseFailure: (() => string | null) | undefined;
   try {
