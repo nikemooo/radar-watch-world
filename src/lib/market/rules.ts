@@ -78,6 +78,7 @@ function windowReference(
   changes: MarketChanges | null,
   baselineValue: number | null,
 ): number | null {
+  if (window === "previous") return changes?.previous ?? null;
   if (window === "baseline") return baselineValue;
   return changes?.windows[window]?.from ?? null;
 }
@@ -161,7 +162,11 @@ export function describeTrigger(hit: TriggeredRule, symbol: string, format: (v: 
     return `${symbol} is now ${format(hit.current)} — the rule "${hit.rule.label}" (${hit.rule.operator} ${format(hit.rule.value)}) has been crossed.`;
   }
   const windowLabel =
-    hit.rule.window === "baseline" ? "since the baseline" : `over the last ${hit.rule.window}`;
+    hit.rule.window === "previous"
+      ? "since the previous check"
+      : hit.rule.window === "baseline"
+        ? "since the baseline"
+        : `over the last ${hit.rule.window}`;
   const move = hit.movePct !== null ? `${hit.movePct >= 0 ? "+" : ""}${hit.movePct.toFixed(2)}%` : "?";
   return `${symbol} moved ${move} ${windowLabel} (${hit.reference !== null ? format(hit.reference) : "?"} → ${format(hit.current)}) — the rule "${hit.rule.label}" fired.`;
 }

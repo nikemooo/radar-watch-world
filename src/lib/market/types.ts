@@ -40,7 +40,7 @@ export interface MarketInstrument {
 
 export type ThresholdOperator = "lt" | "lte" | "gt" | "gte";
 export type RuleDirection = "up" | "down" | "any";
-export type RuleWindow = "baseline" | "24h" | "7d" | "30d";
+export type RuleWindow = "previous" | "baseline" | "24h" | "7d" | "30d";
 
 export type MarketRule =
   | {
@@ -150,7 +150,7 @@ export function asMarketRules(value: unknown): MarketRule[] {
         (dir === "up" || dir === "down" || dir === "any") &&
         pct !== null &&
         pct > 0 &&
-        (win === "baseline" || win === "24h" || win === "7d" || win === "30d")
+        (win === "previous" || win === "baseline" || win === "24h" || win === "7d" || win === "30d")
       ) {
         rules.push({ id, type: "pct_change", label, direction: dir, pct, window: win });
       }

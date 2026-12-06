@@ -88,6 +88,34 @@ describe("market rules", () => {
     expect(miss.statuses[0]!.conditionMet).toBe(false);
   });
 
+  it("compares a 1 % previous-check rule with the immediately preceding observation", () => {
+    const rule = {
+      id: "rule_1",
+      type: "pct_change" as const,
+      label: "ändras minst 1 % sedan föregående kontroll",
+      direction: "any" as const,
+      pct: 1,
+      window: "previous" as const,
+    };
+    const changes = computeMarketChanges([
+      { t: iso(NOW - 2 * DAY), v: 50 },
+      { t: iso(NOW - DAY), v: 100 },
+      { t: iso(NOW), v: 101 },
+    ], NOW)!;
+    const hit = evaluateMarketRules([rule], { current: 101, baselineValue: 50, changes, state: {} });
+    expect(hit.statuses[0]!.reference).toBe(100);
+    expect(hit.statuses[0]!.movePct).toBeCloseTo(1);
+    expect(hit.triggered).toHaveLength(1);
+
+    const belowThreshold = computeMarketChanges([
+      { t: iso(NOW - DAY), v: 100 },
+      { t: iso(NOW), v: 100.99 },
+    ], NOW)!;
+    const miss = evaluateMarketRules([rule], { current: 100.99, baselineValue: 50, changes: belowThreshold, state: {} });
+    expect(miss.statuses[0]!.movePct).toBeCloseTo(0.99);
+    expect(miss.triggered).toHaveLength(0);
+  });
+
   it("never fires a windowed rule without reference data, and keeps prior state", () => {
     const rule = {
       id: "r",
@@ -117,12 +145,14 @@ describe("market spec coercion", () => {
       { id: "a", type: "threshold", label: "y", operator: "gt", value: 2 },
       { id: "b", type: "threshold", label: "bad", operator: "==", value: 2 },
       { id: "c", type: "pct_change", label: "ok", direction: "down", pct: 10, window: "baseline" },
+      { id: "d", type: "pct_change", label: "previous", direction: "any", pct: 1, window: "previous" },
       "garbage",
     ]);
-    expect(rules).toHaveLength(3);
+    expect(rules).toHaveLength(4);
     expect(rules[0]!.id).toBe("a");
     expect(rules[1]!.id).toBe("a_2");
     expect(rules[2]!.type).toBe("pct_change");
+    expect(rules[3]).toMatchObject({ id: "d", type: "pct_change", pct: 1, window: "previous" });
   });
 
   it("rejects a spec without a usable instrument", () => {
