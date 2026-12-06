@@ -22,6 +22,7 @@ import { runVerdict } from "./lifecycle";
 import { keepRuntimeAlive } from "../runtime-context.server";
 import { isSweepPaused, UI_SLICE_MS } from "./slice";
 import { requireMonitoringDbSuccess } from "./endpoint.server";
+import type { RunOptions } from "./engine.server";
 
 
 type Db = SupabaseClient<Database>;
@@ -129,7 +130,19 @@ export async function resumeInterruptedRuns(
     console.info(
       `[radar:continuation] resuming run ${run.id} (radar ${run.radar_id}) from phase ${run.current_phase ?? "?"} — attempt ${verdict.attempt + 1}`,
     );
-    const work = startContinuation(db, radar as RadarRow, run.id, run.started_at, budgetEnd);
+    const { effectiveRunLimits, getEntitlements, logInternalExemption } = await import(
+      "../billing/entitlements.server"
+    );
+    const entitlements = await getEntitlements(db, radar.user_id);
+    logInternalExemption(entitlements, "continued_sweep", radar.id);
+    const work = startContinuation(
+      db,
+      radar as RadarRow,
+      run.id,
+      run.started_at,
+      budgetEnd,
+      effectiveRunLimits(entitlements),
+    );
     if (options.await) await work;
     resumed.push({ runId: run.id, radarId: run.radar_id, attempt: verdict.attempt + 1 });
   }
@@ -149,6 +162,7 @@ function startContinuation(
   runId: string,
   startedAt: string,
   deadlineAt: number,
+  limits: RunOptions,
 ): Promise<void> {
   const work = (async () => {
     const [{ runRadarCycle }, { startRunHeartbeat }, { releaseRadar }] = await Promise.all([
@@ -159,6 +173,7 @@ function startContinuation(
     const tracker = startRunHeartbeat(db, runId);
     try {
       await runRadarCycle(db, radar, {
+        ...limits,
         runId,
         startedAt,
         tracker,

@@ -387,6 +387,8 @@ export type RunOptions = {
   maxDetailFetches?: number | undefined;
   /** Plan-level priority processing flag. */
   priority?: boolean | undefined;
+  /** Minimum minutes between sweeps; zero preserves the internal-account exception. */
+  minCheckIntervalMinutes?: number | undefined;
   /**
    * A run row already claimed by the caller (see beginRun). The cycle then
    * updates that row instead of creating one, so the run is visible to the UI
@@ -1944,7 +1946,7 @@ export async function runRadarCycle(
         last_run_at: new Date().toISOString(),
         // The next recurring sweep is scheduled server-side, so cadence never
         // depends on anyone having the app open.
-        next_run_at: computeNextRunAt(radar.frequency, new Date(), radar.status),
+        next_run_at: computeNextRunAt(radar.frequency, new Date(), radar.status, options.minCheckIntervalMinutes ?? 0),
         ...(isBaseline ? { scan_state: "initial_scan_pending" } : {}),
       })
       .eq("id", radar.id);
@@ -2849,7 +2851,7 @@ ${eligible
   type RadarUpdate = Database["public"]["Tables"]["radars"]["Update"];
   const radarPatch: RadarUpdate = {
     last_run_at: now,
-    next_run_at: computeNextRunAt(radar.frequency, now, radar.status),
+    next_run_at: computeNextRunAt(radar.frequency, now, radar.status, options.minCheckIntervalMinutes ?? 0),
   };
   if (!failed) {
     radarPatch.last_successful_sweep_at = now;

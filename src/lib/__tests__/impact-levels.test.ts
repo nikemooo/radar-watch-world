@@ -4,6 +4,7 @@ import {
   defaultNotifyLevels,
   impactLevel,
   shouldNotify,
+  MARKET_RULE_IMPORTANCE,
 } from "@/lib/market/impact";
 
 describe("impact levels", () => {
@@ -33,6 +34,12 @@ describe("impact levels", () => {
     expect(shouldNotify(52, free)).toBe(false);
     expect(shouldNotify(30, free)).toBe(false);
     expect(shouldNotify(91, [])).toBe(false);
+  });
+
+  it("applies the same notification filter to numeric price rules", () => {
+    expect(shouldNotify(MARKET_RULE_IMPORTANCE, ["large", "extreme"])).toBe(true);
+    expect(shouldNotify(MARKET_RULE_IMPORTANCE, ["medium"])).toBe(false);
+    expect(shouldNotify(MARKET_RULE_IMPORTANCE, [])).toBe(false);
   });
 
   it("falls back to the plan default when nothing is stored", () => {

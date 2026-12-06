@@ -23,10 +23,11 @@ export function computeNextRunAt(
   frequency: string,
   from: Date | string = new Date(),
   status: string | null = "active",
+  minIntervalMinutes = 0,
 ): string | null {
   if (status !== "active") return null;
   const base = typeof from === "string" ? new Date(from) : from;
-  const minutes = frequencyToMinutes(frequency);
+  const minutes = Math.max(frequencyToMinutes(frequency), Math.max(0, minIntervalMinutes));
   return new Date(base.getTime() + minutes * 60_000).toISOString();
 }
 

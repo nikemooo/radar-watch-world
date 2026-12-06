@@ -37,7 +37,9 @@ export const createRadar = createServerFn({ method: "POST" })
     },
   )
   .handler(async ({ data, context }) => {
-    const { getEntitlements } = await import("./billing/entitlements.server");
+    const { effectiveRunLimits, getEntitlements, logInternalExemption } = await import(
+      "./billing/entitlements.server"
+    );
     const { asConfig, asRadarKind, asRadarMode } = await import("./radar-types");
     const e = await getEntitlements(context.supabase, context.userId);
     if (!e.isInternal && e.radarCount >= e.plan.max_radars) {
@@ -118,11 +120,9 @@ export const createRadar = createServerFn({ method: "POST" })
           .eq("id", radar.id)
           .single();
         if (full) {
-          const { remainingAlerts } = await import("./billing/entitlements.server");
+          logInternalExemption(e, "create_and_start_sweep", full.id);
           await startRadarSweep(context.supabase, full, {
-            alertBudget: remainingAlerts(e),
-            maxDetailFetches: e.isInternal ? undefined : e.plan.max_detail_fetches,
-            priority: e.isInternal || e.plan.priority_processing,
+            ...effectiveRunLimits(e),
             // Claim and hand off immediately: creation must not block on a sweep.
             inlineWaitMs: 0,
           });
@@ -191,9 +191,12 @@ export const runRadarNow = createServerFn({ method: "POST" })
     const { startRadarSweep } = await import("./monitoring/sweep.server");
     const { ActiveRunError } = await import("./monitoring/engine.server");
     const { reapStaleRuns } = await import("./monitoring/reaper.server");
-    const { getEntitlements, remainingAlerts, minSweepIntervalMinutes } = await import(
-      "./billing/entitlements.server"
-    );
+    const {
+      effectiveRunLimits,
+      getEntitlements,
+      logInternalExemption,
+      minSweepIntervalMinutes,
+    } = await import("./billing/entitlements.server");
     // Close any run whose worker died before deciding whether one is active.
     await reapStaleRuns(context.supabase, { radarId: data.radarId });
 
@@ -232,11 +235,8 @@ export const runRadarNow = createServerFn({ method: "POST" })
     }
 
     try {
-      return await startRadarSweep(context.supabase, radar, {
-        alertBudget: remainingAlerts(e),
-        maxDetailFetches: e.isInternal ? undefined : e.plan.max_detail_fetches,
-        priority: e.isInternal || e.plan.priority_processing,
-      });
+      logInternalExemption(e, "manual_sweep", radar.id);
+      return await startRadarSweep(context.supabase, radar, effectiveRunLimits(e));
     } catch (err) {
       // Two fast clicks: the loser reports the winner's run instead of failing.
       if (err instanceof ActiveRunError) {

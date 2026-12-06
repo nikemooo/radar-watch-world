@@ -10,6 +10,9 @@ export type ImpactLevel = "small" | "medium" | "large" | "extreme";
 
 export const IMPACT_LEVELS: ImpactLevel[] = ["small", "medium", "large", "extreme"];
 
+/** Numeric threshold/price rules retain their existing "important" severity. */
+export const MARKET_RULE_IMPORTANCE = 70;
+
 /** 0–40 small · 41–60 medium · 61–80 large · 81–100 extreme. */
 export function impactLevel(score: number): ImpactLevel {
   const s = Number.isFinite(score) ? score : 0;

@@ -46,13 +46,44 @@ export async function startDueRadars(
   requireMonitoringDbSuccess(error, "scheduler.read_due_radars");
 
   const started: StartedRadar[] = [];
+  const { effectiveRunLimits, getEntitlements, logInternalExemption, pauseRadarsBeyondLimit } = await import(
+    "../billing/entitlements.server"
+  );
+  const pausedThisTick = new Set<string>();
   for (const radar of (data ?? []) as RadarRow[]) {
     if (!isDue(radar as unknown as SchedulableRadar, now)) continue;
     if (!radar.next_run_at) continue;
 
+    const entitlements = await getEntitlements(db, radar.user_id);
+    logInternalExemption(entitlements, "scheduled_sweep", radar.id);
+    for (const pausedId of await pauseRadarsBeyondLimit(db, radar.user_id, entitlements)) {
+      pausedThisTick.add(pausedId);
+    }
+    if (pausedThisTick.has(radar.id)) continue;
+    const limits = effectiveRunLimits(entitlements);
+    const earliestAt = radar.last_run_at && limits.minCheckIntervalMinutes > 0
+      ? new Date(radar.last_run_at).getTime() + limits.minCheckIntervalMinutes * 60_000
+      : null;
+    if (earliestAt !== null && earliestAt > now) {
+      const deferredAt = new Date(Math.max(Date.parse(radar.next_run_at), earliestAt)).toISOString();
+      const { error: deferError } = await db
+        .from("radars")
+        .update({ next_run_at: deferredAt })
+        .eq("id", radar.id)
+        .eq("next_run_at", radar.next_run_at)
+        .is("active_run_id", null);
+      requireMonitoringDbSuccess(deferError, "scheduler.enforce_plan_interval");
+      continue;
+    }
+
     // Claim: push next_run_at forward BEFORE starting. Conditional on the
     // value we read, so a concurrent tick loses the race and does nothing.
-    const nextRunAt = computeNextRunAt(radar.frequency, new Date(now), radar.status);
+    const nextRunAt = computeNextRunAt(
+      radar.frequency,
+      new Date(now),
+      radar.status,
+      limits.minCheckIntervalMinutes,
+    );
     const { data: claimed, error: claimError } = await db
       .from("radars")
       .update({ next_run_at: nextRunAt, scheduled_start_at: null })
@@ -67,7 +98,11 @@ export async function startDueRadars(
       const { startRadarSweep } = await import("./sweep.server");
       // The tick must not wait for the sweep: the run is claimed and
       // checkpointed, so later ticks can carry it forward.
-      const start = await startRadarSweep(db, radar, { inlineWaitMs: 1_000, propagateFailure: true });
+      const start = await startRadarSweep(db, radar, {
+        ...limits,
+        inlineWaitMs: 1_000,
+        propagateFailure: true,
+      });
       started.push({ radarId: radar.id, runId: start.runId, nextRunAt });
       console.info(`[radar:scheduler] started radar ${radar.id} (run ${start.runId ?? "?"})`);
     } catch (err) {

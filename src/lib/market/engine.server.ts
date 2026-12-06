@@ -33,7 +33,7 @@ import { computeMarketChanges, type MarketPoint } from "./history";
 import { describeTrigger, evaluateMarketRules, type MarketRuleStateMap } from "./rules";
 import { discoverImpactEvents, type KnownEvent } from "./events.server";
 import { describeReactions } from "./reaction.server";
-import { asNotifyLevels, impactLevel, shouldNotify } from "./impact";
+import { asNotifyLevels, impactLevel, MARKET_RULE_IMPORTANCE, shouldNotify } from "./impact";
 import {
   alertDecision,
   asSeverity,
@@ -66,6 +66,7 @@ export async function runMarketCycle(
   const isBaseline = !radar.baseline_completed;
   const runType = isBaseline ? "baseline" : "incremental";
   const alertBudget = options.alertBudget ?? null;
+  const notifyLevels = asNotifyLevels(radar.notify_impact_levels);
 
   const claim: RunClaim =
     options.runId != null
@@ -230,6 +231,7 @@ export async function runMarketCycle(
     if (!isBaseline) {
       for (const hit of evaluation.triggered) {
         if (alertBudget !== null && alertsCreated >= alertBudget) break;
+        if (!shouldNotify(MARKET_RULE_IMPORTANCE, notifyLevels)) continue;
         const { error: alertError } = await db.from("alerts").insert({
           radar_id: radar.id,
           user_id: radar.user_id,
@@ -314,11 +316,6 @@ export async function runMarketCycle(
       // memory of what the user has already been told during this sweep.
       const alertedStories: { title: string; entities: string[] }[] = [];
       let eventAlerts = 0;
-
-      // Which likely-price-impact bands this radar is allowed to notify on.
-      // Everything else is still stored and still shown on the timeline — the
-      // user simply does not spend an alert on it.
-      const notifyLevels = asNotifyLevels(radar.notify_impact_levels);
 
       // Rank before alerting: the per-run alert ceiling must spend itself on
       // the most important events, not on whichever was discovered first.
@@ -516,7 +513,7 @@ export async function runMarketCycle(
     // 6. Persist + schedule.
     await phase("persisting_results");
     const finishedAt = new Date().toISOString();
-    const nextRunAt = computeNextRunAt(radar.frequency, finishedAt, radar.status);
+    const nextRunAt = computeNextRunAt(radar.frequency, finishedAt, radar.status, options.minCheckIntervalMinutes ?? 0);
     const marketMemory = { ...memory, market_rules: evaluation.nextState };
     await patchRun({
       status: "completed",
