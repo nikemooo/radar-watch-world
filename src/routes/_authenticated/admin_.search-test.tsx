@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { supabase } from "@/integrations/supabase/client";
 
 const DEFAULT_PROMPT = `Find Rolex Submariner Date 126610LN listings in Sweden.
 
@@ -95,14 +94,9 @@ function SearchTestPage() {
     setError(null);
     setData(null);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) throw new Error("Sign in again to run this internal test.");
       const res = await fetch("/api/test/openai-web-search", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${session.access_token}`,
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ prompt }),
       });
       const json = (await res.json()) as PocResponse;
