@@ -20,6 +20,7 @@ import {
   searchWithFailover,
   type ProviderAttempt,
 } from "./provider-failover";
+import { allowSearchProvider, openAiFallbackEnabled, type ResearchPurpose } from "./fallback-policy.server";
 
 export interface SearchDocument {
   title: string;
@@ -185,8 +186,9 @@ const openAiProvider: SearchProvider = {
   label: "OpenAI web search (fallback)",
   credential: "OPENAI_API_KEY",
   costPerRequest: 0.03,
-  isConfigured: () => Boolean(process.env["OPENAI_API_KEY"]),
+  isConfigured: () => openAiFallbackEnabled() && Boolean(process.env["OPENAI_API_KEY"]),
   async search(query, limit) {
+    if (!openAiFallbackEnabled()) throw new SearchProviderError(403, "OpenAI fallback is disabled");
     const retrieved_at = new Date().toISOString();
     let res: Response;
     try {
@@ -423,8 +425,9 @@ export async function researchQueries(
   queries: string[],
   perQuery = 8,
   maxQueries = 8,
+  purpose: ResearchPurpose = "discovery",
 ): Promise<ResearchResult> {
-  const chain = providers.filter((p) => p.isConfigured());
+  const chain = providers.filter((p) => allowSearchProvider(p.id, purpose) && p.isConfigured());
   if (chain.length === 0) {
     return {
       configured: false,

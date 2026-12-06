@@ -21,6 +21,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { runVerdict } from "./lifecycle";
 import { keepRuntimeAlive } from "../runtime-context.server";
 import { isSweepPaused, UI_SLICE_MS } from "./slice";
+import { requireMonitoringDbSuccess } from "./endpoint.server";
 
 
 type Db = SupabaseClient<Database>;
@@ -56,7 +57,7 @@ export async function claimContinuation(
   const verdict = runVerdict(run, now);
   if (verdict.state !== "resume") return false;
 
-  const { data } = await db
+  const { data, error } = await db
     .from("monitor_runs")
     .update({
       attempt: verdict.attempt + 1,
@@ -68,7 +69,7 @@ export async function claimContinuation(
     .eq("status", "running")
     .eq("attempt", verdict.attempt)
     .select("id");
-
+  requireMonitoringDbSuccess(error, "continuation.claim_run");
   return Boolean(data?.length);
 }
 
@@ -106,10 +107,7 @@ export async function resumeInterruptedRuns(
   if (options.userId) query = query.eq("user_id", options.userId);
 
   const { data, error } = await query;
-  if (error) {
-    console.warn(`[radar:continuation] could not read running runs: ${error.message}`);
-    return [];
-  }
+  requireMonitoringDbSuccess(error, "continuation.read_runs");
 
   const resumed: ContinuationOutcome[] = [];
   const sliceMs = options.sliceMs ?? UI_SLICE_MS;
@@ -120,11 +118,12 @@ export async function resumeInterruptedRuns(
     if (options.await && Date.now() >= budgetEnd) break;
     if (!(await claimContinuation(db, run, now))) continue;
 
-    const { data: radar } = await db
+    const { data: radar, error: radarError } = await db
       .from("radars")
       .select("*")
       .eq("id", run.radar_id)
       .maybeSingle();
+    requireMonitoringDbSuccess(radarError, "continuation.read_radar");
     if (!radar) continue;
 
     console.info(
@@ -175,7 +174,7 @@ function startContinuation(
       }
       const message = err instanceof Error ? err.message : String(err);
       console.error(`[radar:continuation] run ${runId} failed — ${message}`);
-      await db
+      const { error: failError } = await db
         .from("monitor_runs")
         .update({
           status: "failed",
@@ -188,7 +187,9 @@ function startContinuation(
         })
         .eq("id", runId)
         .eq("status", "running");
+      requireMonitoringDbSuccess(failError, "continuation.mark_failed");
       await releaseRadar(db, radar.id, runId);
+      throw err;
     } finally {
       tracker.stop();
     }

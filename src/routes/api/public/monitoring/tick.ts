@@ -10,6 +10,7 @@
  * No user needs the page open for any of this.
  */
 import { createFileRoute } from "@tanstack/react-router";
+import { monitoringEndpoint } from "@/lib/monitoring/endpoint.server";
 
 export const Route = createFileRoute("/api/public/monitoring/tick")({
   server: {
@@ -21,16 +22,7 @@ export const Route = createFileRoute("/api/public/monitoring/tick")({
 });
 
 async function handleTick(request: Request): Promise<Response> {
-  const secret = process.env["MONITORING_REAP_SECRET"];
-  if (secret) {
-    const provided =
-      request.headers.get("x-reap-secret") ??
-      request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ??
-      "";
-    if (provided !== secret) return new Response("Unauthorized", { status: 401 });
-  }
-
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return monitoringEndpoint(request, "tick", async (supabaseAdmin) => {
   const [{ resumeInterruptedRuns }, { reapStaleRuns }, { startDueRadars }] = await Promise.all([
     import("@/lib/monitoring/continuation.server"),
     import("@/lib/monitoring/reaper.server"),
@@ -55,5 +47,6 @@ async function handleTick(request: Request): Promise<Response> {
     reaped: reaped.length,
     started: started.length,
     runs: { resumed, reaped: reaped.map((r) => r.runId), started },
+  });
   });
 }

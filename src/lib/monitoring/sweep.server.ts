@@ -27,6 +27,7 @@ import { reapStaleRuns, releaseRadar } from "./reaper.server";
 import { resumeInterruptedRuns } from "./continuation.server";
 import { phaseLabel } from "./lifecycle";
 import { deadlineFromNow, isSweepPaused, UI_SLICE_MS } from "./slice";
+import { requireMonitoringDbSuccess } from "./endpoint.server";
 
 type Db = SupabaseClient<Database>;
 type RadarRow = Database["public"]["Tables"]["radars"]["Row"];
@@ -75,7 +76,7 @@ export type SweepStatus = {
 export async function startRadarSweep(
   db: Db,
   radar: RadarRow,
-  options: RunOptions & { inlineWaitMs?: number } = {},
+  options: RunOptions & { inlineWaitMs?: number; propagateFailure?: boolean } = {},
 ): Promise<SweepStart> {
   // The run row (and, for a first sweep, the radar's running scan state) is
   // written synchronously BEFORE the cycle starts. Only then can the caller
@@ -115,7 +116,7 @@ export async function startRadarSweep(
         );
       }
       if (claim.runId) {
-        await db
+        const { error: failError } = await db
           .from("monitor_runs")
           .update({
             status: "failed",
@@ -127,6 +128,7 @@ export async function startRadarSweep(
             worker_finished_at: new Date().toISOString(),
           })
           .eq("id", claim.runId);
+        requireMonitoringDbSuccess(failError, "sweep.mark_failed");
       }
       // Restore the radar's state and release the concurrency lock so the user
       // can immediately try again.
@@ -147,7 +149,10 @@ export async function startRadarSweep(
   sweep.catch(() => undefined); // handled above; prevents unhandled rejection
 
   const raced = await Promise.race([
-    sweep.then((result) => ({ done: true as const, result })).catch(() => ({ done: false as const })),
+    sweep.then((result) => ({ done: true as const, result })).catch((error: unknown) => {
+      if (options.propagateFailure && !isSweepPaused(error)) throw error;
+      return { done: false as const };
+    }),
     new Promise<{ done: false }>((resolve) =>
       setTimeout(() => resolve({ done: false as const }), (options.inlineWaitMs ?? UI_SLICE_MS) + HARD_CAP_MS),
     ),

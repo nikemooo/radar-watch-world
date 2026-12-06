@@ -236,7 +236,7 @@ interface WebQuoteResult {
 /** Fallback: bounded web search + AI extraction of the current datapoint. */
 async function webSearchQuote(instrument: MarketInstrument, rawRequest: string): Promise<WebQuoteResult> {
   const query = `${instrument.name} ${instrument.metric.replace(/_/g, " ")} current value today`;
-  const research = await researchQueries([query], 5, 1);
+  const research = await researchQueries([query], 5, 1, "market");
   const base = {
     cost: research.costEstimate,
     requests: research.requests,

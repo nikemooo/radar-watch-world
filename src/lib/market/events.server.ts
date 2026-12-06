@@ -335,7 +335,7 @@ export async function discoverImpactEvents(input: {
   language?: string | undefined;
 }): Promise<EventDiscovery> {
   const queries = buildEventQueries(input.spec, input.rawRequest ?? null);
-  const research = await researchQueries(queries, RESULTS_PER_QUERY, MAX_QUERIES);
+  const research = await researchQueries(queries, RESULTS_PER_QUERY, MAX_QUERIES, "events");
 
   const base: EventDiscovery = {
     events: [],

@@ -13,6 +13,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { runVerdict, type FailureReason } from "./lifecycle";
+import { requireMonitoringDbSuccess } from "./endpoint.server";
 
 type Db = SupabaseClient<Database>;
 
@@ -50,10 +51,7 @@ export async function reapStaleRuns(
   if (options.userId) query = query.eq("user_id", options.userId);
 
   const { data, error } = await query;
-  if (error) {
-    console.warn(`[radar:reaper] could not read running runs: ${error.message}`);
-    return [];
-  }
+  requireMonitoringDbSuccess(error, "reaper.read_runs");
 
   const reaped: ReapedRun[] = [];
   for (const run of data ?? []) {
@@ -65,7 +63,7 @@ export async function reapStaleRuns(
 
     const finishedAt = new Date(now).toISOString();
     // Conditional on status so a worker that woke up in the meantime wins.
-    const { data: closed } = await db
+    const { data: closed, error: closeError } = await db
       .from("monitor_runs")
       .update({
         status: "failed",
@@ -79,6 +77,7 @@ export async function reapStaleRuns(
       .eq("id", run.id)
       .eq("status", "running")
       .select("id");
+    requireMonitoringDbSuccess(closeError, "reaper.close_run");
     if (!closed?.length) continue;
 
     await releaseRadar(db, run.radar_id, run.id);
@@ -102,11 +101,12 @@ export async function reapStaleRuns(
  * returns to monitoring. No radar-specific logic.
  */
 export async function releaseRadar(db: Db, radarId: string, runId?: string | null): Promise<void> {
-  const { data: radar } = await db
+  const { data: radar, error: readError } = await db
     .from("radars")
     .select("id, baseline_completed, scan_state, active_run_id")
     .eq("id", radarId)
     .maybeSingle();
+  requireMonitoringDbSuccess(readError, "reaper.read_radar_for_release");
   if (!radar) return;
 
   const patch: Database["public"]["Tables"]["radars"]["Update"] = { active_run_id: null };
@@ -120,5 +120,5 @@ export async function releaseRadar(db: Db, radarId: string, runId?: string | nul
   // Only clear the lock we own — a newer run must keep its claim.
   if (runId) update = update.or(`active_run_id.eq.${runId},active_run_id.is.null`);
   const { error } = await update;
-  if (error) throw new Error(`Could not release radar ${radarId}: ${error.message}`);
+  requireMonitoringDbSuccess(error, "reaper.release_radar");
 }

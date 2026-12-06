@@ -12,24 +12,16 @@
  * heartbeating sweep is never disturbed, and no history is ever deleted.
  */
 import { createFileRoute } from "@tanstack/react-router";
+import { monitoringEndpoint } from "@/lib/monitoring/endpoint.server";
 
 export const Route = createFileRoute("/api/public/monitoring/resume")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
-        const secret = process.env["MONITORING_REAP_SECRET"];
-        if (secret) {
-          const provided =
-            request.headers.get("x-reap-secret") ??
-            request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ??
-            "";
-          if (provided !== secret) return new Response("Unauthorized", { status: 401 });
-        }
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      POST: async ({ request }) => monitoringEndpoint(request, "resume", async (supabaseAdmin) => {
         const { resumeInterruptedRuns } = await import("@/lib/monitoring/continuation.server");
         const { reapStaleRuns } = await import("@/lib/monitoring/reaper.server");
 
-        const resumed = await resumeInterruptedRuns(supabaseAdmin);
+        const resumed = await resumeInterruptedRuns(supabaseAdmin, { await: true });
         // Whatever could not be resumed any more is closed honestly as failed.
         const reaped = await reapStaleRuns(supabaseAdmin);
         return Response.json({
@@ -37,7 +29,7 @@ export const Route = createFileRoute("/api/public/monitoring/resume")({
           runs: resumed,
           reaped: reaped.length,
         });
-      },
+      }),
     },
   },
 });

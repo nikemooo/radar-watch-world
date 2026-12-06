@@ -1,0 +1,50 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+import { observeMonitoringDatabase, type MonitoringDb } from "./database-health.server";
+
+/** Authenticate before loading any database or monitoring modules. */
+export function authenticateMonitoringRequest(request: Request): Response | null {
+  const secret = process.env["MONITORING_REAP_SECRET"];
+  const provided = request.headers.get("x-reap-secret") ??
+    request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+  if (!secret || !provided) return new Response("Unauthorized", { status: 401 });
+  const digest = (value: string) => createHash("sha256").update(value, "utf8").digest();
+  if (!timingSafeEqual(digest(secret), digest(provided))) {
+    return new Response("Unauthorized", { status: 401 });
+  }
+  return null;
+}
+
+/** Never turn a failed database operation into a healthy scheduler response. */
+export async function monitoringEndpoint(
+  request: Request,
+  endpoint: "tick" | "reap" | "resume",
+  work: (db: MonitoringDb) => Promise<Response>,
+): Promise<Response> {
+  const denied = authenticateMonitoringRequest(request);
+  if (denied) return denied;
+  let databaseFailure: (() => string | null) | undefined;
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const observed = observeMonitoringDatabase(supabaseAdmin);
+    databaseFailure = observed.failure;
+    const response = await work(observed.db);
+    if (observed.failure()) throw new MonitoringDatabaseError("request");
+    return response;
+  } catch (error) {
+    // Log only a fixed category/code, never provider messages, requests or credentials.
+    const name = error instanceof Error ? error.name : "UnknownError";
+    console.error(JSON.stringify({ event: "monitoring_endpoint_failed", endpoint, category: databaseFailure?.() ?? (name === "MonitoringDatabaseError" ? "database" : "work_failed") }));
+    return Response.json({ error: "Monitoring work failed", endpoint }, { status: 503 });
+  }
+}
+
+export class MonitoringDatabaseError extends Error {
+  constructor(operation: string) {
+    super(`Monitoring database operation failed: ${operation}`);
+    this.name = "MonitoringDatabaseError";
+  }
+}
+
+export function requireMonitoringDbSuccess(error: unknown, operation: string): void {
+  if (error) throw new MonitoringDatabaseError(operation);
+}

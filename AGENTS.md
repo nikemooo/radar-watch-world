@@ -8,3 +8,6 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Monitoring HTTP handlers authenticate through `monitoring/endpoint.server.ts` before loading privileged modules; its request-scoped database observer throws and retains query failures even if an engine catches them, so cron cannot report healthy work after database errors.
+- Search callers label their research purpose through `search/fallback-policy.server.ts`; paid OpenAI fallback is opt-in for discovery and excluded from event/market research because it supplies no reliable publication timestamps.

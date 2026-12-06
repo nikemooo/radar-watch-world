@@ -15,6 +15,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { computeNextRunAt, isDue, type SchedulableRadar } from "./schedule";
+import { requireMonitoringDbSuccess } from "./endpoint.server";
 
 type Db = SupabaseClient<Database>;
 type RadarRow = Database["public"]["Tables"]["radars"]["Row"];
@@ -42,37 +43,37 @@ export async function startDueRadars(
     .order("next_run_at", { ascending: true })
     .limit(limit);
 
-  if (error) {
-    console.warn(`[radar:scheduler] could not read due radars: ${error.message}`);
-    return [];
-  }
+  requireMonitoringDbSuccess(error, "scheduler.read_due_radars");
 
   const started: StartedRadar[] = [];
   for (const radar of (data ?? []) as RadarRow[]) {
     if (!isDue(radar as unknown as SchedulableRadar, now)) continue;
+    if (!radar.next_run_at) continue;
 
     // Claim: push next_run_at forward BEFORE starting. Conditional on the
     // value we read, so a concurrent tick loses the race and does nothing.
     const nextRunAt = computeNextRunAt(radar.frequency, new Date(now), radar.status);
-    const { data: claimed } = await db
+    const { data: claimed, error: claimError } = await db
       .from("radars")
       .update({ next_run_at: nextRunAt, scheduled_start_at: null })
       .eq("id", radar.id)
-      .eq("next_run_at", radar.next_run_at!)
+      .eq("next_run_at", radar.next_run_at)
       .is("active_run_id", null)
       .select("id");
+    requireMonitoringDbSuccess(claimError, "scheduler.claim_radar");
     if (!claimed?.length) continue;
 
     try {
       const { startRadarSweep } = await import("./sweep.server");
       // The tick must not wait for the sweep: the run is claimed and
       // checkpointed, so later ticks can carry it forward.
-      const start = await startRadarSweep(db, radar, { inlineWaitMs: 1_000 });
+      const start = await startRadarSweep(db, radar, { inlineWaitMs: 1_000, propagateFailure: true });
       started.push({ radarId: radar.id, runId: start.runId, nextRunAt });
       console.info(`[radar:scheduler] started radar ${radar.id} (run ${start.runId ?? "?"})`);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       console.error(`[radar:scheduler] radar ${radar.id} could not be started — ${message}`);
+      throw err;
     }
   }
   return started;
