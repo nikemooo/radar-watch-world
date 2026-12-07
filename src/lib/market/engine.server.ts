@@ -20,7 +20,9 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { withCostContext, setCostRunId } from "../costs/journal.server";
+import { setCostRunId, throwIfCostBlocked } from "../costs/journal.server";
+import { guardCostSweep } from "../costs/sweep-budget.server";
+import { CostBudgetError } from "../costs/budget-errors";
 import { asConfig } from "../radar-types";
 import {
   beginRun,
@@ -70,7 +72,7 @@ export async function runMarketCycle(
   radar: RadarRow,
   options: RunOptions = {},
 ): Promise<RunResult> {
-  return withCostContext({ userId: radar.user_id, radarId: radar.id, runId: options.runId ?? null }, () => runMarketCycleScoped(db, radar, options));
+  return guardCostSweep(db, radar, options, () => runMarketCycleScoped(db, radar, options));
 }
 
 async function runMarketCycleScoped(
@@ -105,6 +107,7 @@ async function runMarketCycleScoped(
 
   let currentPhase: RunPhase = "initializing";
   const phase = (name: RunPhase, patch?: RunUpdate) => {
+    throwIfCostBlocked();
     currentPhase = name;
     return tracker.phase(name, { phase_started_at: new Date().toISOString(), ...patch });
   };
@@ -629,6 +632,8 @@ async function runMarketCycleScoped(
       costEstimate: collection.costEstimate,
     };
   } catch (error) {
+    throwIfCostBlocked();
+    if (error instanceof CostBudgetError) throw error;
     if (error instanceof SweepPaused) throw error;
     // Database/checkpoint failures must still propagate to the endpoint observer.
     if (

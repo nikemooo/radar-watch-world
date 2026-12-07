@@ -1,10 +1,12 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { reserveCost } from "./budget.server";
+import { CostBudgetError } from "./budget-errors";
 
 type CostInsert = Database["public"]["Tables"]["cost_events"]["Insert"];
 type CostUpdate = Database["public"]["Tables"]["cost_events"]["Update"];
-export type CostContext = { userId: string | null; radarId: string | null; runId: string | null };
+export type CostContext = { userId: string | null; radarId: string | null; runId: string | null; blockedReason?: string; journalFailed?: boolean };
 const context = new AsyncLocalStorage<CostContext>();
 
 export function withCostContext<T>(scope: CostContext, work: () => Promise<T>): Promise<T> {
@@ -14,6 +16,13 @@ export function withCostContext<T>(scope: CostContext, work: () => Promise<T>): 
 export function setCostRunId(runId: string | null): void {
   const scope = context.getStore();
   if (scope) scope.runId = runId;
+}
+
+export function currentCostContext(): CostContext | undefined { return context.getStore(); }
+export function throwIfCostBlocked(): void {
+  if (context.getStore()?.journalFailed) throw new CostJournalError();
+  const reason = context.getStore()?.blockedReason;
+  if (reason) throw new CostBudgetError(reason);
 }
 
 export class CostJournalError extends Error {
@@ -54,6 +63,7 @@ function classify(input: RequestInfo | URL, init?: RequestInit) {
   let model: string | null = null;
   let searchCount: number | null = null;
   let rateVersion: string | null = null;
+  let units = 1;
   let body: Record<string, unknown> = {};
   if (typeof init?.body === "string" && (host === "api.exa.ai" || host === "api.openai.com" || host === "ai.gateway.lovable.dev")) {
     try { body = object(JSON.parse(init.body)); } catch { /* no payload is logged */ }
@@ -61,7 +71,7 @@ function classify(input: RequestInfo | URL, init?: RequestInit) {
   if (host === "api.exa.ai") {
     provider = "exa";
     operation = url.pathname === "/contents" ? "contents" : "search";
-    const units = operation === "contents" && Array.isArray(body["urls"]) ? body["urls"].length : 1;
+    units = operation === "contents" && Array.isArray(body["urls"]) ? body["urls"].length : 1;
     estimated = operation === "contents" ? units * 0.001 : 0.005;
     searchCount = operation === "search" ? 1 : null;
     basis = "rate_estimate";
@@ -85,41 +95,50 @@ function classify(input: RequestInfo | URL, init?: RequestInit) {
     const feed = feeds[host];
     if (feed) { provider = feed; operation = "market_quote"; }
   }
-  return { provider, operation, model, estimated_usd: estimated, cost_basis: basis, search_count: searchCount, rate_version: rateVersion };
+  return { provider, operation, model, estimated_usd: estimated, cost_basis: basis, search_count: searchCount, rate_version: rateVersion, units };
 }
 
 /** One durable event per physical fetch, including each retry/fallback attempt.
- * No budget reservations or enforcement in substep 1. A failed initial write
- * prevents unjournalled spending; a transport failure remains financially unknown.
+ * Atomic budget admission precedes network traffic; unknown outcomes retain
+ * their reservation instead of silently freeing potentially billed funds.
  */
 export async function costFetch(
   input: RequestInfo | URL,
   init?: RequestInit,
   dependencies?: { db: SupabaseClient<Database>; fetch: typeof fetch },
 ): Promise<Response> {
+  throwIfCostBlocked();
   const db = dependencies?.db ?? (await import("@/integrations/supabase/client.server")).supabaseAdmin;
   const execute = dependencies?.fetch ?? fetch;
   const attemptId = crypto.randomUUID();
   const scope = context.getStore();
   const metadata = classify(input, init);
-  const started = new Date();
-  const event: CostInsert = {
-    ...metadata, attempt_id: attemptId, operation_key: metadata.operation,
+  const event = {
+    provider: metadata.provider, operation: metadata.operation, model: metadata.model, attempt_id: attemptId,
     user_id: scope?.userId ?? null, radar_id: scope?.radarId ?? null, run_id: scope?.runId ?? null,
-    started_at: started.toISOString(), billing_month: `${started.toISOString().slice(0, 7)}-01`,
-    status: "started", reserved_usd: 0, actual_usd: null, request_count: 1,
   };
-  const { error } = await db.from("cost_events").insert(event);
-  if (error) throw new CostJournalError();
+  try {
+    await reserveCost(db, event, metadata.units);
+  } catch (error) {
+    if (error instanceof CostBudgetError) {
+      if (scope) scope.blockedReason = error.reason;
+      throw error;
+    }
+    if (scope) scope.journalFailed = true;
+    throw new CostJournalError();
+  }
   const finish = async (patch: CostUpdate) => {
     const result = await db.from("cost_events").update({ ...patch, finished_at: new Date().toISOString() }).eq("attempt_id", attemptId);
-    if (result.error) throw new CostJournalError();
+    if (result.error) {
+      if (scope) scope.journalFailed = true;
+      throw new CostJournalError();
+    }
   };
   let response: Response;
   try {
     response = await execute(input, init);
   } catch (error) {
-    await finish({ status: "unknown", cost_basis: "unknown" });
+    await finish({ status: "unknown", cost_basis: metadata.cost_basis === "no_direct_fee" ? "no_direct_fee" : "unknown" });
     throw error;
   }
   let usage = tokenUsage(null);

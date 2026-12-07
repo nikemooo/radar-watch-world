@@ -205,6 +205,7 @@ export async function searchWithFailover<Doc>(input: {
         discoveryFailed: false,
       };
     } catch (err) {
+      if (err instanceof Error && (err.name === "CostBudgetError" || err.name === "CostJournalError")) throw err;
       cost += provider.costPerRequest;
       const message = err instanceof Error ? err.message : String(err);
       const status = (err as { status?: number }).status;

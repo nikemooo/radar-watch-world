@@ -17,6 +17,8 @@ import type { Database } from "@/integrations/supabase/types";
 import { computeNextRunAt, isDue, type SchedulableRadar } from "./schedule";
 import { requireMonitoringDbSuccess } from "./endpoint.server";
 import { schedulerEarliestAt } from "./operational-status";
+import { checkBudgetStart } from "../costs/budget.server";
+import { CostBudgetError } from "../costs/budget-errors";
 
 type Db = SupabaseClient<Database>;
 type RadarRow = Database["public"]["Tables"]["radars"]["Row"];
@@ -53,6 +55,7 @@ export async function startDueRadars(
   for (const radar of (data ?? []) as RadarRow[]) {
     if (!isDue(radar as unknown as SchedulableRadar, now)) continue;
     if (!radar.next_run_at) continue;
+    if (!(await checkBudgetStart(radar.id)).allowed) continue;
 
     const entitlements = await getEntitlements(db, radar.user_id);
     logInternalExemption(entitlements, "scheduled_sweep", radar.id);
@@ -106,6 +109,7 @@ export async function startDueRadars(
       started.push({ radarId: radar.id, runId: start.runId, nextRunAt });
       console.info(`[radar:scheduler] started radar ${radar.id} (run ${start.runId ?? "?"})`);
     } catch (err) {
+      if (err instanceof CostBudgetError) continue;
       const message = err instanceof Error ? err.message : String(err);
       console.error(`[radar:scheduler] radar ${radar.id} could not be started — ${message}`);
       throw err;

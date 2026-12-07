@@ -1,4 +1,5 @@
 import { costFetch } from "../costs/journal.server";
+import { isCostPolicyError } from "../costs/budget-errors";
 /**
  * Search layer.
  *
@@ -99,6 +100,7 @@ const exaProvider: SearchProvider = {
         signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
       });
     } catch (err) {
+      if (isCostPolicyError(err)) throw err;
       throw new SearchProviderError(0, `Exa request failed: ${(err as Error).message}`);
     }
     if (!res.ok) {
@@ -153,6 +155,7 @@ const braveProvider: SearchProvider = {
         signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
       });
     } catch (err) {
+      if (isCostPolicyError(err)) throw err;
       throw new SearchProviderError(0, `Brave request failed: ${(err as Error).message}`);
     }
     if (!res.ok) {
@@ -211,6 +214,7 @@ const openAiProvider: SearchProvider = {
         signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
       });
     } catch (err) {
+      if (isCostPolicyError(err)) throw err;
       throw new SearchProviderError(0, `OpenAI web search request failed: ${(err as Error).message}`);
     }
     if (!res.ok) {
@@ -276,6 +280,7 @@ const duckDuckGoProvider: SearchProvider = {
         signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
       });
     } catch (err) {
+      if (isCostPolicyError(err)) throw err;
       throw new SearchProviderError(0, `DuckDuckGo request failed: ${(err as Error).message}`);
     }
     if (!res.ok) throw new SearchProviderError(res.status, `DuckDuckGo search failed (${res.status})`);

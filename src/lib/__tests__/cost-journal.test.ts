@@ -14,7 +14,15 @@ const databaseFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit)
   const body: unknown = await request.json();
   writes.push(body);
   if (rejectWrites) return Response.json({ message: "fixture failure", code: "42501" }, { status: 403 });
-  if (request.method === "POST") rows.push(body as Row);
+  if (request.method === "POST" && new URL(request.url).pathname.endsWith("reserve_cost_event")) {
+    const args = body as { p_event: Row; p_units: number };
+    const event = args.p_event;
+    const noFee = event.provider === "yahoo";
+    const amount = noFee ? 0 : event.provider === "lovable_ai" ? 1 : event.provider === "brave" ? 0.003 : event.operation === "contents" ? 0.001 * args.p_units : 0.005;
+    rows.push({ ...event, status: "reserved", request_count: 1, actual_usd: null, reserved_usd: amount,
+      estimated_usd: noFee ? 0 : null, cost_basis: noFee ? "no_direct_fee" : "unknown" });
+    return Response.json({ allowed: true });
+  }
   if (request.method === "PATCH") {
     const id = new URL(request.url).searchParams.get("attempt_id")?.replace(/^eq\./, "");
     const row = rows.find((item) => item.attempt_id === id);
@@ -43,7 +51,7 @@ describe("physical cost journal", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ input_tokens: 120, output_tokens: 30, cached_input_tokens: 40,
       user_id: "user-A", radar_id: "radar-A", run_id: "run-A", status: "succeeded",
-      estimated_usd: null, cost_basis: "unknown", reserved_usd: 0 });
+      estimated_usd: null, cost_basis: "unknown", reserved_usd: 1 });
     const journal = JSON.stringify(writes);
     expect(journal).not.toContain("private-system-fixture");
     expect(journal).not.toContain("private-prompt-fixture");
@@ -57,7 +65,7 @@ describe("physical cost journal", () => {
     expect(provider).toHaveBeenCalledTimes(3);
     expect(rows).toHaveLength(3);
     expect(new Set(rows.map((row) => row.attempt_id)).size).toBe(3);
-    expect(rows.reduce((sum, row) => sum + (row.estimated_usd ?? 0), 0)).toBeCloseTo(0.009);
+    expect(rows.reduce((sum, row) => sum + (row.reserved_usd ?? 0), 0)).toBeCloseTo(0.009);
     expect(JSON.stringify(writes)).not.toContain("private-query-fixture");
   });
 
@@ -96,7 +104,7 @@ describe("physical cost journal", () => {
   it("records one batch request with the content-unit estimate", async () => {
     const provider = vi.fn(async () => Response.json({ results: [] }));
     await costFetch("https://api.exa.ai/contents", { body: JSON.stringify({ urls: ["https://private.test/a", "https://private.test/b"] }) }, { db, fetch: provider });
-    expect(rows[0]).toMatchObject({ operation: "contents", request_count: 1, estimated_usd: 0.002, cost_basis: "rate_estimate" });
+    expect(rows[0]).toMatchObject({ operation: "contents", request_count: 1, reserved_usd: 0.002, cost_basis: "unknown" });
     expect(JSON.stringify(writes)).not.toContain("private.test");
   });
 
@@ -104,5 +112,10 @@ describe("physical cost journal", () => {
     expect(tokenUsage({})).toEqual({ input_tokens: null, output_tokens: null, cached_input_tokens: null });
     expect(tokenUsage({ usage: { input_tokens: 0, output_tokens: 7, input_tokens_details: { cached_tokens: 0 } } }))
       .toEqual({ input_tokens: 0, output_tokens: 7, cached_input_tokens: 0 });
+  });
+  it("a free-feed transport failure does not invent an unknown paid liability", async () => {
+    const provider = vi.fn(async (): Promise<Response> => { throw new Error("fixture connection failure"); });
+    await expect(costFetch("https://query1.finance.yahoo.com/v8/finance/chart/EURUSD=X", {}, { db, fetch: provider })).rejects.toThrow();
+    expect(rows[0]).toMatchObject({ status: "unknown", cost_basis: "no_direct_fee", reserved_usd: 0, estimated_usd: 0 });
   });
 });

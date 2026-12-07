@@ -175,6 +175,90 @@ export type Database = {
         }
         Relationships: []
       }
+      cost_budget_blocks: {
+        Row: {
+          blocked_at: string
+          radar_id: string
+          reason: string
+          run_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          blocked_at?: string
+          radar_id: string
+          reason: string
+          run_id?: string | null
+        }
+        Update: {
+          blocked_at?: string
+          radar_id?: string
+          reason?: string
+          run_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cost_budget_blocks_radar_id_fkey"
+            columns: ["radar_id"]
+            isOneToOne: true
+            referencedRelation: "radars"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cost_budget_blocks_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "monitor_runs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cost_budget_settings: {
+        Row: {
+          key: string
+          monthly_budget_usd: number
+          stop_latched_at: string | null
+          updated_at: string
+          warning_percent: number
+        }
+        ComputedFields: never
+        Insert: {
+          key: string
+          monthly_budget_usd?: number
+          stop_latched_at?: string | null
+          updated_at?: string
+          warning_percent?: number
+        }
+        Update: {
+          key?: string
+          monthly_budget_usd?: number
+          stop_latched_at?: string | null
+          updated_at?: string
+          warning_percent?: number
+        }
+        Relationships: []
+      }
+      cost_budget_warnings: {
+        Row: {
+          billing_month: string
+          budget_usd: number
+          committed_usd: number
+          warned_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          billing_month: string
+          budget_usd: number
+          committed_usd: number
+          warned_at?: string
+        }
+        Update: {
+          billing_month?: string
+          budget_usd?: number
+          committed_usd?: number
+          warned_at?: string
+        }
+        Relationships: []
+      }
       cost_events: {
         Row: {
           actual_usd: number | null
@@ -274,6 +358,34 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      cost_provider_rates: {
+        Row: {
+          model: string
+          operation: string
+          provider: string
+          rate_version: string
+          reservation_unit_usd: number | null
+          verified: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          model?: string
+          operation: string
+          provider: string
+          rate_version: string
+          reservation_unit_usd?: number | null
+          verified?: boolean
+        }
+        Update: {
+          model?: string
+          operation?: string
+          provider?: string
+          rate_version?: string
+          reservation_unit_usd?: number | null
+          verified?: boolean
+        }
+        Relationships: []
       }
       finding_changes: {
         Row: {
@@ -1789,12 +1901,17 @@ export type Database = {
     }
     Functions: {
       alerts_this_month: { Args: Record<PropertyKey, never>; Returns: number }
+      check_cost_budget: { Args: { p_radar_id?: string }; Returns: Json }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
           _user_id: string
         }
         Returns: boolean
+      }
+      reserve_cost_event: {
+        Args: { p_event: Json; p_units?: number }
+        Returns: Json
       }
     }
     Enums: {

@@ -23,6 +23,8 @@ import { keepRuntimeAlive } from "../runtime-context.server";
 import { isSweepPaused, UI_SLICE_MS } from "./slice";
 import { requireMonitoringDbSuccess } from "./endpoint.server";
 import type { RunOptions } from "./engine.server";
+import { checkBudgetStart } from "../costs/budget.server";
+import { finishBudgetBlockedRun } from "../costs/sweep-budget.server";
 
 
 type Db = SupabaseClient<Database>;
@@ -117,8 +119,6 @@ export async function resumeInterruptedRuns(
     const verdict = runVerdict(run, now);
     if (verdict.state !== "resume") continue;
     if (options.await && Date.now() >= budgetEnd) break;
-    if (!(await claimContinuation(db, run, now))) continue;
-
     const { data: radar, error: radarError } = await db
       .from("radars")
       .select("*")
@@ -126,6 +126,14 @@ export async function resumeInterruptedRuns(
       .maybeSingle();
     requireMonitoringDbSuccess(radarError, "continuation.read_radar");
     if (!radar) continue;
+    const budget = await checkBudgetStart(radar.id);
+    if (!budget.allowed) {
+      // Only the poller winning the existing atomic claim may close this run.
+      if (!(await claimContinuation(db, run, now))) continue;
+      await finishBudgetBlockedRun(db, radar.id, run.id, budget.reason ?? "monthly_budget_exhausted");
+      continue;
+    }
+    if (!(await claimContinuation(db, run, now))) continue;
 
     console.info(
       `[radar:continuation] resuming run ${run.id} (radar ${run.radar_id}) from phase ${run.current_phase ?? "?"} — attempt ${verdict.attempt + 1}`,

@@ -14,7 +14,9 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { withCostContext, setCostRunId } from "../costs/journal.server";
+import { setCostRunId, throwIfCostBlocked } from "../costs/journal.server";
+import { guardCostSweep } from "../costs/sweep-budget.server";
+import { assertBudgetStart } from "../costs/budget.server";
 import { computeNextRunAt } from "./schedule";
 import { chatJson, MODELS } from "../ai/gateway.server";
 import { researchQueries, type ResearchResult, type SearchDocument } from "../search/providers.server";
@@ -453,7 +455,7 @@ async function clearRunLock(db: Db, radarId: string, runId: string): Promise<voi
 }
 
 export async function beginRun(db: Db, radar: RadarRow): Promise<RunClaim> {
-
+  await assertBudgetStart(radar.id);
   // Recover first: a stale lock from a killed worker must not block the user.
   await reapStaleRuns(db, { radarId: radar.id });
 
@@ -552,7 +554,7 @@ export async function runRadarCycle(
   radar: RadarRow,
   options: RunOptions = {},
 ): Promise<RunResult> {
-  return withCostContext({ userId: radar.user_id, radarId: radar.id, runId: options.runId ?? null }, () => runRadarCycleScoped(db, radar, options));
+  return guardCostSweep(db, radar, options, () => runRadarCycleScoped(db, radar, options));
 }
 
 async function runRadarCycleScoped(
@@ -596,6 +598,7 @@ async function runRadarCycleScoped(
     options.checkpoints ?? createCheckpointStore(db, runId, radar.user_id, radar.id);
   let currentPhase: RunPhase = "initializing";
   const phase = (name: RunPhase, patch?: Database["public"]["Tables"]["monitor_runs"]["Update"]) => {
+    throwIfCostBlocked();
     currentPhase = name;
     return tracker.phase(name, { phase_started_at: new Date().toISOString(), ...patch });
   };
@@ -2780,6 +2783,7 @@ ${eligible
   const comparableCoverage =
     population.length > 0 ? Number(((usableComparablesAfter / population.length) * 100).toFixed(1)) : 0;
 
+  throwIfCostBlocked();
   await finishRun({
     status: failed ? "failed" : "completed",
     run_type: runType,

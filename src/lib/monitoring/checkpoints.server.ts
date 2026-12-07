@@ -25,6 +25,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { throwIfCostBlocked } from "../costs/journal.server";
 
 type Db = SupabaseClient<Database>;
 
@@ -82,6 +83,7 @@ export function memoryCheckpointStore(runId: string | null = null): CheckpointSt
         return cache.get(key) as T;
       }
       const value = await fn();
+      throwIfCostBlocked();
       cache.set(key, value);
       return value;
     },
@@ -145,6 +147,7 @@ export function createCheckpointStore(
         return cache.get(key) as T;
       }
       const value = await fn();
+      throwIfCostBlocked();
       const envelope: CheckpointEnvelope<T> = {
         v: CHECKPOINT_SCHEMA_VERSION,
         run_id: runId,

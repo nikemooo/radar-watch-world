@@ -7,6 +7,8 @@
  * fake, so these tests can be run as often as needed for free.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
+// Budget admission is covered separately; this suite isolates locking/reaping.
+vi.mock("../costs/budget.server", () => ({ assertBudgetStart: async () => {} }));
 import {
   HEARTBEAT_STALE_MS,
   MAX_RUN_ATTEMPTS,

@@ -4,6 +4,8 @@ import type { Database } from "@/integrations/supabase/types";
 import { runMarketCycle } from "../market/engine.server";
 import { discoverImpactEvents } from "../market/events.server";
 import { AiGatewayError } from "../ai/gateway.server";
+import { CostBudgetError } from "../costs/budget-errors";
+vi.mock("../costs/budget.server", () => ({ recordBudgetBlock: async () => {} }));
 
 const { quotes, consensus, refine, research, chat } = vi.hoisted(() => ({
   quotes: vi.fn(),
@@ -115,6 +117,14 @@ beforeEach(() => {
   chat.mockRejectedValue(new AiGatewayError(402, "Not enough credits"));
 });
 describe("partial market analysis regression", () => {
+  it("budget denial is partial and never advances successful-sweep or news timestamps", async () => {
+    refine.mockRejectedValue(new CostBudgetError());
+    expect((await runMarketCycle(db, radar, { minCheckIntervalMinutes: 1440 })).status).toBe("partial");
+    expect(updates.find((row) => row.body["status"] === "partial")?.body["failure_reason"]).toBe("monthly_budget_exhausted");
+    expect(updates.some((row) => "last_successful_sweep_at" in row.body || "memory" in row.body)).toBe(false);
+    expect(updates.some((row) => row.table === "radars" && row.body["active_run_id"] === null)).toBe(true);
+    expect(quotes).not.toHaveBeenCalled();
+  });
   it("discovery retains the AI 402 failure instead of returning a successful empty analysis", async () => {
     const result = await discoverImpactEvents({
       spec,

@@ -12,7 +12,8 @@
 - [x] Steg 3: ägarskyddad driftstatus, beständig 12-timmarsvarning och ärlig partial-status; 335 tester gröna. Riktiga fel provocerades inte på användarradars; ingen befintlig driftmejl-funktion.
 - [x] Publicerat steg 3 som 55be2e5 enligt godkännande; publicerad driftvy verifierad som Lucas och verklig ordinarie tick registrerad 23:34:01 UTC utan extrasvep.
 - [x] Steg 4.1: cost_events skapad med operatörsläsning/server-skrivning; fysisk anropsloggning i båda motorerna och AI-token. 345 tester gröna, schema/åtkomst verifierade, build OK. Anropsprov använder simulerade leverantörssvar; ingen verklig svepstart eller publicering.
-- [ ] Steg 4.2: ändringsbar 25 USD-budget, 70 % varning och 100 % stopp även för marknadsmotor/testkonto; ingen automatisk återstart. Inväntar fortsättning efter delsteg 1-rapport.
-- [ ] Steg 4.3: förbrukning och varning i driftvyn. Inväntar avslutat delsteg 2.
+- [x] Steg 4.2: ändringsbar 25 USD-budget, atomiska reservationer, beständig 70 % varning/100 % stopp, båda motorer/testkonto och partial utan framflyttad lyckad kontroll. 353 tester samt återställda databasprov vid 17,50/25 USD godkända; build OK. Ingen publicering eller svepstart.
+- [ ] Före betald drift: verifierade kostnadsövre gränser saknas för de sex prisraderna; betalanrop nekas tills underlaget finns, aldrig schablon som nollkostnad.
+- [ ] Steg 4.3: förbrukning och varning i driftvyn. Inväntar användarens godkännande efter delsteg 2-rapport.
 
 Marknadsreaktioner, dubbletter och iOS-push är uttryckligen utanför rundan.
