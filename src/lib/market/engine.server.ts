@@ -21,7 +21,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { asConfig } from "../radar-types";
-import { beginRun, type RunClaim, type RunOptions, type RunResult } from "../monitoring/engine.server";
+import {
+  beginRun,
+  type RunClaim,
+  type RunOptions,
+  type RunResult,
+} from "../monitoring/engine.server";
 import { startRunHeartbeat, type RunTracker } from "../monitoring/heartbeat.server";
 import { createCheckpointStore, type CheckpointStore } from "../monitoring/checkpoints.server";
 import { SweepPaused } from "../monitoring/slice";
@@ -29,7 +34,11 @@ import { analysisFailureCode } from "../monitoring/operational-status";
 import { computeNextRunAt } from "../monitoring/schedule";
 import type { RunPhase } from "../monitoring/lifecycle";
 import { asMarketSpec } from "./types";
-import { collectMarketQuotes, consensusFromQuotes, refineInstrumentSources } from "./sources.server";
+import {
+  collectMarketQuotes,
+  consensusFromQuotes,
+  refineInstrumentSources,
+} from "./sources.server";
 import { computeMarketChanges, type MarketPoint } from "./history";
 import { describeTrigger, evaluateMarketRules, type MarketRuleStateMap } from "./rules";
 import { discoverImpactEvents, type KnownEvent } from "./events.server";
@@ -221,7 +230,10 @@ export async function runMarketCycle(
     // not leave a "last alerted" timestamp behind for rules already true.
     if (isBaseline) {
       for (const [id, state] of Object.entries(evaluation.nextState)) {
-        evaluation.nextState[id] = { ...state, lastTriggeredAt: priorState[id]?.lastTriggeredAt ?? null };
+        evaluation.nextState[id] = {
+          ...state,
+          lastTriggeredAt: priorState[id]?.lastTriggeredAt ?? null,
+        };
       }
       for (const status of evaluation.statuses) {
         status.lastTriggeredAt = priorState[status.rule.id]?.lastTriggeredAt ?? null;
@@ -269,69 +281,71 @@ export async function runMarketCycle(
     let eventCost = 0;
     let eventFailure: string | null = null;
     if (spec.impact !== null) {
-    try {
-      const { data: knownRows } = await db
-        .from("market_events")
-        .select(
-          "id, event_key, title, entities, event_type, published_at, severity, importance_score, sources, timeline, last_alerted_at, alert_count",
-        )
-        .eq("radar_id", radar.id)
-        .order("last_updated_at", { ascending: false })
-        .limit(200);
-      const knownList = knownRows ?? [];
-      const known: KnownEvent[] = knownList.map((row) => ({
-        id: row.id,
-        event_key: row.event_key,
-        title: row.title,
-        entities: row.entities ?? [],
-        event_type: row.event_type ?? "other",
-        published_at: row.published_at,
-        severity: row.severity,
-        importance_score: row.importance_score ?? 0,
-        source_urls: (Array.isArray(row.sources) ? row.sources : [])
-          .map((s) => (s && typeof s === "object" ? String((s as { url?: unknown }).url ?? "") : ""))
-          .filter(Boolean),
-      }));
-      const knownById = new Map(knownList.map((row) => [row.id, row]));
+      try {
+        const { data: knownRows } = await db
+          .from("market_events")
+          .select(
+            "id, event_key, title, entities, event_type, published_at, severity, importance_score, sources, timeline, last_alerted_at, alert_count",
+          )
+          .eq("radar_id", radar.id)
+          .order("last_updated_at", { ascending: false })
+          .limit(200);
+        const knownList = knownRows ?? [];
+        const known: KnownEvent[] = knownList.map((row) => ({
+          id: row.id,
+          event_key: row.event_key,
+          title: row.title,
+          entities: row.entities ?? [],
+          event_type: row.event_type ?? "other",
+          published_at: row.published_at,
+          severity: row.severity,
+          importance_score: row.importance_score ?? 0,
+          source_urls: (Array.isArray(row.sources) ? row.sources : [])
+            .map((s) =>
+              s && typeof s === "object" ? String((s as { url?: unknown }).url ?? "") : "",
+            )
+            .filter(Boolean),
+        }));
+        const knownById = new Map(knownList.map((row) => [row.id, row]));
 
-      // Only look back as far as the previous sweep (7 days on a baseline):
-      // the timeline collects history forward, it never backfills the past.
-      const lastEventSweep =
-        typeof memory["market_events_swept_at"] === "string"
-          ? (memory["market_events_swept_at"] as string)
-          : null;
-      const sinceIso =
-        lastEventSweep ?? new Date(Date.now() - 7 * 864e5).toISOString();
+        // Only look back as far as the previous sweep (7 days on a baseline):
+        // the timeline collects history forward, it never backfills the past.
+        const lastEventSweep =
+          typeof memory["market_events_swept_at"] === "string"
+            ? (memory["market_events_swept_at"] as string)
+            : null;
+        const sinceIso = lastEventSweep ?? new Date(Date.now() - 7 * 864e5).toISOString();
 
-      const discovery = await step("market:events", () =>
-        discoverImpactEvents({
-          spec,
-          rawRequest: radar.raw_request,
-          sinceIso,
-          known,
-          points,
-          language: config.language ?? "en",
-        }),
-      );
-      eventCost = discovery.costEstimate;
-      eventsDetected = discovery.events.length;
-      eventFailure = discovery.analysisFailure ?? (discovery.discoveryFailed ? "event_discovery_failed" : null);
+        const discovery = await step("market:events", () =>
+          discoverImpactEvents({
+            spec,
+            rawRequest: radar.raw_request,
+            sinceIso,
+            known,
+            points,
+            language: config.language ?? "en",
+          }),
+        );
+        eventCost = discovery.costEstimate;
+        eventsDetected = discovery.events.length;
+        eventFailure =
+          discovery.analysisFailure ??
+          (discovery.discoveryFailed ? "event_discovery_failed" : null);
 
-      // One situation, one notification: everything below is the alert layer's
-      // memory of what the user has already been told during this sweep.
-      const alertedStories: { title: string; entities: string[] }[] = [];
-      let eventAlerts = 0;
+        // One situation, one notification: everything below is the alert layer's
+        // memory of what the user has already been told during this sweep.
+        const alertedStories: { title: string; entities: string[] }[] = [];
+        let eventAlerts = 0;
 
-      // Rank before alerting: the per-run alert ceiling must spend itself on
-      // the most important events, not on whichever was discovered first.
-      const rankedEvents = [...discovery.events].sort((a, b) => b.importance - a.importance);
+        // Rank before alerting: the per-run alert ceiling must spend itself on
+        // the most important events, not on whichever was discovered first.
+        const rankedEvents = [...discovery.events].sort((a, b) => b.importance - a.importance);
 
-      for (const event of rankedEvents) {
-        // The AI names updates it recognises; this deterministic fallback
-        // catches the same story reported with different wording across runs,
-        // so one happening stays ONE row instead of multiplying.
-        const storyMatch =
-          event.updateOf
+        for (const event of rankedEvents) {
+          // The AI names updates it recognises; this deterministic fallback
+          // catches the same story reported with different wording across runs,
+          // so one happening stays ONE row instead of multiplying.
+          const storyMatch = event.updateOf
             ? undefined
             : knownList.find((row) => {
                 if (row.published_at && event.publishedAt) {
@@ -344,109 +358,170 @@ export async function runMarketCycle(
                   { title: event.title, entities: event.entities, type: event.type },
                 );
               });
-        const previous = event.updateOf ? knownById.get(event.updateOf.id) : storyMatch;
-        const decision = alertDecision({
-          importance: event.importance,
-          isBaseline,
-          isNewEvent: !previous,
-          isMaterialUpdate: event.materialUpdate,
-          lastAlertedAt: previous?.last_alerted_at ?? null,
-          nowIso,
-          sensitivity: "balanced",
-        });
-        const budgetOk = alertBudget === null || alertsCreated < alertBudget;
-        const impactOk = shouldNotify(event.importance, notifyLevels);
-        if (event.importance >= 70) eventsSignificant += 1;
-        const duplicateStory = alertedStories.some((story) =>
-          sameStory(story, { title: event.title, entities: event.entities, type: event.type }),
-        );
-
-        let alerted = false;
-        if (decision.alert && impactOk && budgetOk && !duplicateStory && eventAlerts < MAX_EVENT_ALERTS_PER_RUN) {
-          const { error: eventAlertError } = await db.from("alerts").insert({
-            radar_id: radar.id,
-            user_id: radar.user_id,
-            title: event.updateOf ? `Update: ${event.title}` : event.title,
-            summary: event.factSummary,
-            what_changed: event.updateOf
-              ? event.updateNote || `New developments in an event already on your timeline.`
-              : event.correlation.observed
-                ? `${spec.instrument.symbol} ${
-                    (event.correlation.changePct ?? 0) >= 0 ? "+" : ""
-                  }${(event.correlation.changePct ?? 0).toFixed(2)}% observed around this event (coincidence, not causation)`
-                : describeReactions(event.reactions) ??
-                  `New ${event.severity} event detected for ${spec.instrument.symbol}`,
-            why_it_matters: event.whatToWatch
-              ? `${event.aiAnalysis}\n\nWhat to watch: ${event.whatToWatch}`
-              : event.aiAnalysis,
-            potential_impact: event.affectedAssets
-              .map((a) => `${a.symbol} (${a.relation})`)
-              .join(", ") || null,
-            importance: importanceBand(event.importance),
-            confidence: event.factConfidence,
-            sources: event.sources.map((s) => ({
-              title: s.title,
-              url: s.url,
-              publisher: s.publisher ?? undefined,
-            })) as never,
-            event_type: "world_event",
-            status: "new",
-            baseline: {
-              instrument: spec.instrument.symbol,
-              metric: spec.instrument.metric,
-              value: consensus.value,
-              event_key: event.key,
-              severity: event.severity,
-              importance: event.importance,
-              correlation: event.correlation,
-            } as never,
+          const previous = event.updateOf ? knownById.get(event.updateOf.id) : storyMatch;
+          const decision = alertDecision({
+            importance: event.importance,
+            isBaseline,
+            isNewEvent: !previous,
+            isMaterialUpdate: event.materialUpdate,
+            lastAlertedAt: previous?.last_alerted_at ?? null,
+            nowIso,
+            sensitivity: "balanced",
           });
-          alerted = !eventAlertError;
-          if (alerted) {
-            alertsCreated += 1;
-            eventAlerts += 1;
-            alertedStories.push({ title: event.title, entities: event.entities });
+          const budgetOk = alertBudget === null || alertsCreated < alertBudget;
+          const impactOk = shouldNotify(event.importance, notifyLevels);
+          if (event.importance >= 70) eventsSignificant += 1;
+          const duplicateStory = alertedStories.some((story) =>
+            sameStory(story, { title: event.title, entities: event.entities, type: event.type }),
+          );
+
+          let alerted = false;
+          if (
+            decision.alert &&
+            impactOk &&
+            budgetOk &&
+            !duplicateStory &&
+            eventAlerts < MAX_EVENT_ALERTS_PER_RUN
+          ) {
+            const { error: eventAlertError } = await db.from("alerts").insert({
+              radar_id: radar.id,
+              user_id: radar.user_id,
+              title: event.updateOf ? `Update: ${event.title}` : event.title,
+              summary: event.factSummary,
+              what_changed: event.updateOf
+                ? event.updateNote || `New developments in an event already on your timeline.`
+                : event.correlation.observed
+                  ? `${spec.instrument.symbol} ${
+                      (event.correlation.changePct ?? 0) >= 0 ? "+" : ""
+                    }${(event.correlation.changePct ?? 0).toFixed(2)}% observed around this event (coincidence, not causation)`
+                  : (describeReactions(event.reactions) ??
+                    `New ${event.severity} event detected for ${spec.instrument.symbol}`),
+              why_it_matters: event.whatToWatch
+                ? `${event.aiAnalysis}\n\nWhat to watch: ${event.whatToWatch}`
+                : event.aiAnalysis,
+              potential_impact:
+                event.affectedAssets.map((a) => `${a.symbol} (${a.relation})`).join(", ") || null,
+              importance: importanceBand(event.importance),
+              confidence: event.factConfidence,
+              sources: event.sources.map((s) => ({
+                title: s.title,
+                url: s.url,
+                publisher: s.publisher ?? undefined,
+              })) as never,
+              event_type: "world_event",
+              status: "new",
+              baseline: {
+                instrument: spec.instrument.symbol,
+                metric: spec.instrument.metric,
+                value: consensus.value,
+                event_key: event.key,
+                severity: event.severity,
+                importance: event.importance,
+                correlation: event.correlation,
+              } as never,
+            });
+            alerted = !eventAlertError;
+            if (alerted) {
+              alertsCreated += 1;
+              eventAlerts += 1;
+              alertedStories.push({ title: event.title, entities: event.entities });
+            }
           }
-        }
 
-        const timelineEntry = {
-          at: nowIso,
-          note: event.updateOf ? event.updateNote || "New coverage of this event." : event.factSummary,
-          sourceCount: event.sources.length,
-          importance: event.importance,
-        };
+          const timelineEntry = {
+            at: nowIso,
+            note: event.updateOf
+              ? event.updateNote || "New coverage of this event."
+              : event.factSummary,
+            sourceCount: event.sources.length,
+            importance: event.importance,
+          };
 
-        if (previous) {
-          // One real-world event stays ONE row: updates extend it.
-          const mergedSources = [...(Array.isArray(previous.sources) ? previous.sources : []), ...event.sources]
-            .filter((s): s is { url: string } => Boolean(s) && typeof s === "object" && "url" in (s as object))
-            .filter((s, i, arr) => arr.findIndex((o) => o.url === s.url) === i);
-          const timeline = [...asTimeline(previous.timeline), timelineEntry].slice(-20);
-          await db
-            .from("market_events")
-            .update({
+          if (previous) {
+            // One real-world event stays ONE row: updates extend it.
+            const mergedSources = [
+              ...(Array.isArray(previous.sources) ? previous.sources : []),
+              ...event.sources,
+            ]
+              .filter(
+                (s): s is { url: string } =>
+                  Boolean(s) && typeof s === "object" && "url" in (s as object),
+              )
+              .filter((s, i, arr) => arr.findIndex((o) => o.url === s.url) === i);
+            const timeline = [...asTimeline(previous.timeline), timelineEntry].slice(-20);
+            await db
+              .from("market_events")
+              .update({
+                run_id: runId,
+                title: event.title,
+                fact_summary: event.factSummary,
+                ai_analysis: event.aiAnalysis,
+                severity:
+                  severityRank(event.severity) > severityRank(asSeverity(previous.severity))
+                    ? event.severity
+                    : previous.severity,
+                relevance: event.relevance,
+                confidence: event.factConfidence,
+                fact_confidence: event.factConfidence,
+                interpretation_confidence: event.interpretationConfidence,
+                importance_score: Math.max(event.importance, previous.importance_score ?? 0),
+                novelty_score: event.novelty,
+                event_type: event.type,
+                entities: event.entities,
+                affected_assets: event.affectedAssets as never,
+                timeline: timeline as never,
+                categories: event.categories,
+                sources: mergedSources as never,
+                source_count: mergedSources.length,
+                source_quality: event.sourceTier,
+                market_value: consensus.value,
+                market_change_pct: event.correlation.changePct,
+                correlation: event.correlation as never,
+                what_to_watch: event.whatToWatch || null,
+                market_reactions: event.reactions as never,
+                source_identities: event.sourceIdentities as never,
+                independent_sources: event.independentSources,
+                last_updated_at: nowIso,
+                status: "updated",
+                ...(alerted
+                  ? {
+                      alerted: true,
+                      last_alerted_at: nowIso,
+                      alert_count: (previous.alert_count ?? 0) + 1,
+                    }
+                  : {}),
+              })
+              .eq("id", previous.id);
+            continue;
+          }
+
+          await db.from("market_events").upsert(
+            {
+              radar_id: radar.id,
+              user_id: radar.user_id,
               run_id: runId,
+              event_key: event.key,
               title: event.title,
               fact_summary: event.factSummary,
               ai_analysis: event.aiAnalysis,
-              severity:
-                severityRank(event.severity) > severityRank(asSeverity(previous.severity))
-                  ? event.severity
-                  : previous.severity,
+              severity: event.severity,
               relevance: event.relevance,
               confidence: event.factConfidence,
               fact_confidence: event.factConfidence,
               interpretation_confidence: event.interpretationConfidence,
-              importance_score: Math.max(event.importance, previous.importance_score ?? 0),
+              importance_score: event.importance,
               novelty_score: event.novelty,
               event_type: event.type,
               entities: event.entities,
               affected_assets: event.affectedAssets as never,
-              timeline: timeline as never,
-              categories: event.categories,
-              sources: mergedSources as never,
-              source_count: mergedSources.length,
+              timeline: [timelineEntry] as never,
               source_quality: event.sourceTier,
+              categories: event.categories,
+              sources: event.sources as never,
+              source_count: event.sources.length,
+              published_at: event.publishedAt,
+              instrument: spec.instrument.symbol,
+              metric: spec.instrument.metric,
               market_value: consensus.value,
               market_change_pct: event.correlation.changePct,
               correlation: event.correlation as never,
@@ -454,73 +529,32 @@ export async function runMarketCycle(
               market_reactions: event.reactions as never,
               source_identities: event.sourceIdentities as never,
               independent_sources: event.independentSources,
+              status: "active",
               last_updated_at: nowIso,
-              status: "updated",
-              ...(alerted
-                ? { alerted: true, last_alerted_at: nowIso, alert_count: (previous.alert_count ?? 0) + 1 }
-                : {}),
-            })
-            .eq("id", previous.id);
-          continue;
+              alerted,
+              ...(alerted ? { last_alerted_at: nowIso, alert_count: 1 } : {}),
+            },
+            { onConflict: "radar_id,event_key", ignoreDuplicates: false },
+          );
         }
-
-        await db.from("market_events").upsert(
-          {
-            radar_id: radar.id,
-            user_id: radar.user_id,
-            run_id: runId,
-            event_key: event.key,
-            title: event.title,
-            fact_summary: event.factSummary,
-            ai_analysis: event.aiAnalysis,
-            severity: event.severity,
-            relevance: event.relevance,
-            confidence: event.factConfidence,
-            fact_confidence: event.factConfidence,
-            interpretation_confidence: event.interpretationConfidence,
-            importance_score: event.importance,
-            novelty_score: event.novelty,
-            event_type: event.type,
-            entities: event.entities,
-            affected_assets: event.affectedAssets as never,
-            timeline: [timelineEntry] as never,
-            source_quality: event.sourceTier,
-            categories: event.categories,
-            sources: event.sources as never,
-            source_count: event.sources.length,
-            published_at: event.publishedAt,
-            instrument: spec.instrument.symbol,
-            metric: spec.instrument.metric,
-            market_value: consensus.value,
-            market_change_pct: event.correlation.changePct,
-            correlation: event.correlation as never,
-            what_to_watch: event.whatToWatch || null,
-            market_reactions: event.reactions as never,
-            source_identities: event.sourceIdentities as never,
-            independent_sources: event.independentSources,
-            status: "active",
-            last_updated_at: nowIso,
-            alerted,
-            ...(alerted ? { last_alerted_at: nowIso, alert_count: 1 } : {}),
-          },
-          { onConflict: "radar_id,event_key", ignoreDuplicates: false },
-        );
+        if (!eventFailure) memory["market_events_swept_at"] = nowIso;
+      } catch (err) {
+        if (err instanceof SweepPaused) throw err;
+        // Event discovery is additive: a failure must never fail the numeric sweep.
+        console.error(`[radar:market-events] sweep failed: ${(err as Error).message}`);
+        eventFailure = analysisFailureCode(err);
       }
-      if (!eventFailure) memory["market_events_swept_at"] = nowIso;
-
-    } catch (err) {
-      if (err instanceof SweepPaused) throw err;
-      // Event discovery is additive: a failure must never fail the numeric sweep.
-      console.error(`[radar:market-events] sweep failed: ${(err as Error).message}`);
-      eventFailure = analysisFailureCode(err);
     }
-    }
-
 
     // 6. Persist + schedule.
     await phase("persisting_results");
     const finishedAt = new Date().toISOString();
-    const nextRunAt = computeNextRunAt(radar.frequency, finishedAt, radar.status, options.minCheckIntervalMinutes ?? 0);
+    const nextRunAt = computeNextRunAt(
+      radar.frequency,
+      finishedAt,
+      radar.status,
+      options.minCheckIntervalMinutes ?? 0,
+    );
     const marketMemory = { ...memory, market_rules: evaluation.nextState };
     await patchRun({
       status: eventFailure ? "partial" : "completed",
@@ -565,15 +599,17 @@ export async function runMarketCycle(
     return {
       status: eventFailure ? "partial" : "ok",
       runType,
-      message: eventFailure ? "Analysen kunde inte slutföras" : isBaseline
-        ? `Baseline established — ${spec.instrument.symbol} is ${formatValue(consensus.value)} (${
-            spec.instrument.currency ?? spec.instrument.unit ?? ""
-          }). ${eventsDetected} event${eventsDetected === 1 ? "" : "s"} on the timeline. The radar now watches it and alerts when your rules fire or a significant event hits.`
-        : alertsCreated > 0
-          ? `${alertsCreated} alert${alertsCreated === 1 ? "" : "s"} for ${spec.instrument.symbol} — ${eventsSignificant} significant event${eventsSignificant === 1 ? "" : "s"} detected.`
-          : eventsDetected > 0
-            ? `${eventsDetected} new event${eventsDetected === 1 ? "" : "s"} added to the timeline.`
-            : undefined,
+      message: eventFailure
+        ? "Analysen kunde inte slutföras"
+        : isBaseline
+          ? `Baseline established — ${spec.instrument.symbol} is ${formatValue(consensus.value)} (${
+              spec.instrument.currency ?? spec.instrument.unit ?? ""
+            }). ${eventsDetected} event${eventsDetected === 1 ? "" : "s"} on the timeline. The radar now watches it and alerts when your rules fire or a significant event hits.`
+          : alertsCreated > 0
+            ? `${alertsCreated} alert${alertsCreated === 1 ? "" : "s"} for ${spec.instrument.symbol} — ${eventsSignificant} significant event${eventsSignificant === 1 ? "" : "s"} detected.`
+            : eventsDetected > 0
+              ? `${eventsDetected} new event${eventsDetected === 1 ? "" : "s"} added to the timeline.`
+              : undefined,
       itemsFound: 1 + eventsDetected,
 
       newItems: 0,
@@ -585,18 +621,57 @@ export async function runMarketCycle(
   } catch (error) {
     if (error instanceof SweepPaused) throw error;
     // Database/checkpoint failures must still propagate to the endpoint observer.
-    if (error instanceof Error && (error.name === "CheckpointWriteError" || error.name === "MonitoringDatabaseError")) throw error;
+    if (
+      error instanceof Error &&
+      (error.name === "CheckpointWriteError" || error.name === "MonitoringDatabaseError")
+    )
+      throw error;
     const finishedAt = new Date().toISOString();
-    const reason = currentPhase === "collecting_observations" ? "market_data_failed" : analysisFailureCode(error);
-    await patchRun({ status: "partial", current_phase: "completed", error: "Analysen kunde inte slutföras", failure_reason: reason, termination_reason: "partial_analysis", finished_at: finishedAt, worker_finished_at: finishedAt });
-    await db.from("radars").update({ last_run_at: finishedAt, next_run_at: computeNextRunAt(radar.frequency, finishedAt, radar.status, options.minCheckIntervalMinutes ?? 0) }).eq("id",radar.id).eq("status","active");
-    console.error(JSON.stringify({event:"market_cycle_partial",runId,reason}));
-    return {status:"partial",runType,message:"Analysen kunde inte slutföras",itemsFound:0,newItems:0,alertsCreated:0,provider:null};
+    const reason =
+      String(currentPhase) === "collecting_observations"
+        ? "market_data_failed"
+        : analysisFailureCode(error);
+    await patchRun({
+      status: "partial",
+      current_phase: "completed",
+      error: "Analysen kunde inte slutföras",
+      failure_reason: reason,
+      termination_reason: "partial_analysis",
+      finished_at: finishedAt,
+      worker_finished_at: finishedAt,
+    });
+    await db
+      .from("radars")
+      .update({
+        last_run_at: finishedAt,
+        next_run_at: computeNextRunAt(
+          radar.frequency,
+          finishedAt,
+          radar.status,
+          options.minCheckIntervalMinutes ?? 0,
+        ),
+      })
+      .eq("id", radar.id)
+      .eq("status", "active");
+    console.error(JSON.stringify({ event: "market_cycle_partial", runId, reason }));
+    return {
+      status: "partial",
+      runType,
+      message: "Analysen kunde inte slutföras",
+      itemsFound: 0,
+      newItems: 0,
+      alertsCreated: 0,
+      provider: null,
+    };
   } finally {
     if (ownsTracker) tracker.stop();
     // Release the radar lock — but a paused run keeps it so the tick resumes it.
     if (runId && !paused) {
-      await db.from("radars").update({ active_run_id: null }).eq("id", radar.id).eq("active_run_id", runId);
+      await db
+        .from("radars")
+        .update({ active_run_id: null })
+        .eq("id", radar.id)
+        .eq("active_run_id", runId);
     }
   }
 }

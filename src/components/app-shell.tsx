@@ -43,7 +43,12 @@ const mobileNav: (NavItem & { short: TranslationKey })[] = [
   { to: "/dashboard", label: "nav.dashboard", icon: LayoutDashboard, short: "nav.short.dashboard" },
   { to: "/radars", label: "nav.radars", icon: RadarIcon, short: "nav.short.radars" },
   { to: "/alerts", label: "nav.alerts", icon: Bell, short: "nav.short.alerts" },
-  { to: "/intelligence", label: "nav.intelligence", icon: Newspaper, short: "nav.short.intelligence" },
+  {
+    to: "/intelligence",
+    label: "nav.intelligence",
+    icon: Newspaper,
+    short: "nav.short.intelligence",
+  },
   { to: "/billing", label: "nav.billing", icon: CreditCard, short: "nav.short.billing" },
 ];
 
@@ -83,7 +88,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const { data: isAdmin } = useIsAdmin();
   const monitoringAccess = useServerFn(getMonitoringAccess);
-  const { data: isOperator } = useQuery({queryKey:["monitoring-access"],queryFn:()=>monitoringAccess({})});
+  const { data: isOperator } = useQuery({
+    queryKey: ["monitoring-access"],
+    queryFn: () => monitoringAccess({}),
+  });
   const { data: unread } = useUnreadAlerts();
   const t = useT();
 
@@ -93,9 +101,21 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   const baseNav = isAdmin
-    ? [...primaryNav, { to: "/admin", label: "nav.admin" as TranslationKey, icon: Shield } satisfies NavItem]
+    ? [
+        ...primaryNav,
+        { to: "/admin", label: "nav.admin" as TranslationKey, icon: Shield } satisfies NavItem,
+      ]
     : primaryNav;
-  const nav = isOperator ? [...baseNav,{to:"/admin/monitoring",label:"ops.title" as TranslationKey,icon:Shield} satisfies NavItem] : baseNav;
+  const nav = isOperator
+    ? [
+        ...baseNav,
+        {
+          to: "/admin/monitoring",
+          label: "ops.title" as TranslationKey,
+          icon: Shield,
+        } satisfies NavItem,
+      ]
+    : baseNav;
 
   const signOut = async () => {
     await queryClient.cancelQueries();
@@ -120,7 +140,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
         <nav className="mt-6 flex flex-1 flex-col gap-1">
           {nav.map((item) => (
-            <NavLink key={item.to} item={item} active={pathname.startsWith(item.to)} badge={item.to === "/alerts" ? unread : 0} />
+            <NavLink
+              key={item.to}
+              item={item}
+              active={pathname.startsWith(item.to)}
+              badge={item.to === "/alerts" ? unread : 0}
+            />
           ))}
           <div className="mt-auto flex flex-col gap-1">
             {secondaryNav.map((item) => (
@@ -192,7 +217,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 }
 
-function NavLink({ item, active, badge }: { item: NavItem; active: boolean; badge?: number | undefined }) {
+function NavLink({
+  item,
+  active,
+  badge,
+}: {
+  item: NavItem;
+  active: boolean;
+  badge?: number | undefined;
+}) {
   const t = useT();
   return (
     <Link

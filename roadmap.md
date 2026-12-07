@@ -10,6 +10,7 @@
 - [ ] Bekräfta publicerat steg 2 och läsverifiera Free 1 440 min utan svepstart.
 - [ ] Pausa exakt de tio visade aktiva produktradars på interna testkontot; lämna USD/EUR orörd.
 - [ ] Steg 3: ägarskyddad driftstatus, beständig 12-timmarsvarning och ärlig partial-status; verifiera och rapportera.
+- [ ] Publicera steg 3 enligt godkännande och verifiera publicerad driftvy utan extrasvep.
 - [ ] Steg 4: förslag på kostnadsjournal och budget, ingen implementation utan godkännande — inväntar steg 3.
 
 Marknadsreaktioner, dubbletter och iOS-push är uttryckligen utanför rundan.

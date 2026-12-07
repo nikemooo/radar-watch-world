@@ -24,7 +24,13 @@ export async function readOperationalStatus(db: Db, now = Date.now()) {
     if (!entitlement) { entitlement = await getEntitlements(db,radar.user_id); limitsByUser.set(radar.user_id,entitlement); }
     const minutes = effectiveRunLimits(entitlement).minCheckIntervalMinutes;
     const due = effectiveDueAt(radar.next_run_at,schedulerEarliestAt(radar.last_run_at,minutes));
-    rows.push({ id:radar.id,name:radar.name,plan:entitlement.planKey,internal:entitlement.isInternal,minIntervalMinutes:minutes,nextRunAt:radar.next_run_at,lastSuccessAt:radar.last_successful_sweep_at,overdue:due !== null && due <= now,warning:needsDriftWarning(due,radar.last_successful_sweep_at,now),running:radar.active_run_id !== null });
+    // Failed attempts move next_run_at forward, but must not reset the outage clock.
+    const expectedSuccessAt = radar.last_successful_sweep_at
+      ? computeNextRunAt(radar.frequency,radar.last_successful_sweep_at,'active',minutes)
+      : null;
+    const expectedDue = expectedSuccessAt ? Date.parse(expectedSuccessAt) : due;
+    const successDue = expectedDue === null ? due : due === null ? expectedDue : Math.min(due,expectedDue);
+    rows.push({ id:radar.id,name:radar.name,plan:entitlement.planKey,internal:entitlement.isInternal,minIntervalMinutes:minutes,nextRunAt:radar.next_run_at,lastSuccessAt:radar.last_successful_sweep_at,overdue:successDue !== null && successDue <= now,warning:needsDriftWarning(successDue,radar.last_successful_sweep_at,now),running:radar.active_run_id !== null });
   }
   const tick = health.data?.find(row=>row.endpoint==='tick');
   const latestError = [...(health.data ?? [])].filter(row=>row.last_error_at).sort((a,b)=>(b.last_error_at ?? '').localeCompare(a.last_error_at ?? ''))[0];

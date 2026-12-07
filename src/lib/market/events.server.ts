@@ -155,7 +155,8 @@ export function buildEventQueries(spec: MarketMonitorSpec, rawRequest?: string |
   const out: string[] = [];
   const push = (q: string) => {
     const clean = q.trim().replace(/\s+/g, " ");
-    if (clean && !out.some((existing) => existing.toLowerCase() === clean.toLowerCase())) out.push(clean);
+    if (clean && !out.some((existing) => existing.toLowerCase() === clean.toLowerCase()))
+      out.push(clean);
   };
 
   for (const q of spec.impact?.queries ?? []) push(q);
@@ -374,7 +375,10 @@ export async function discoverImpactEvents(input: {
 
   const knownShapes = input.known.map((row) => ({
     ...row,
-    type: classifyEventType(row.event_type) === "other" ? classifyEventType(row.title) : (row.event_type as EventType),
+    type:
+      classifyEventType(row.event_type) === "other"
+        ? classifyEventType(row.title)
+        : (row.event_type as EventType),
     entities: row.entities.length > 0 ? row.entities : strongTokens(row.title),
   }));
 
@@ -382,7 +386,12 @@ export async function discoverImpactEvents(input: {
   // only re-analysed when they bring genuinely new sources.
   const paired = clusters.map((cluster) => {
     const existing = matchExistingEvent(
-      { title: cluster.title, entities: cluster.entities, type: cluster.type, published_at: cluster.published_at },
+      {
+        title: cluster.title,
+        entities: cluster.entities,
+        type: cluster.type,
+        published_at: cluster.published_at,
+      },
       knownShapes,
     );
     const knownUrls = new Set(existing?.source_urls ?? []);
@@ -427,7 +436,10 @@ export async function discoverImpactEvents(input: {
     const tier = bestSourceTier(cluster.sources);
     const identities = identifyAll(cluster.sources);
     // Syndicated copies of one wire report are ONE voice, not five.
-    const independent = Math.max(1, Math.min(countIndependent(identities), independentSourceCount(cluster.sources)));
+    const independent = Math.max(
+      1,
+      Math.min(countIndependent(identities), independentSourceCount(cluster.sources)),
+    );
     const factConfidence = calibrateFactConfidence({
       modelConfidence: clamp01(analysis.fact_confidence, 0.5),
       tier,
@@ -440,7 +452,10 @@ export async function discoverImpactEvents(input: {
     const correlation = correlateEvent(cluster.published_at, input.points);
     const novelty = existing
       ? 0.3
-      : noveltyScore({ title: cluster.title, entities: cluster.entities, type: cluster.type }, knownShapes);
+      : noveltyScore(
+          { title: cluster.title, entities: cluster.entities, type: cluster.type },
+          knownShapes,
+        );
     const importance = computeImportance({
       severity,
       relevance,
@@ -456,7 +471,9 @@ export async function discoverImpactEvents(input: {
     const named = (Array.isArray(analysis.entities) ? analysis.entities : [])
       .filter((e): e is string => typeof e === "string" && e.trim().length > 1)
       .map((e) => e.trim());
-    const entities = [...new Set(named.length >= 3 ? named : [...named, ...cluster.entities])].slice(0, 12);
+    const entities = [
+      ...new Set(named.length >= 3 ? named : [...named, ...cluster.entities]),
+    ].slice(0, 12);
 
     events.push({
       key: existing?.event_key ?? cluster.key,
@@ -491,8 +508,12 @@ export async function discoverImpactEvents(input: {
             severity,
           })
         : false,
-      updateNote: typeof analysis.update_note === "string" ? softenCausality(analysis.update_note).slice(0, 400) : "",
-      whatToWatch: typeof analysis.what_to_watch === "string" ? analysis.what_to_watch.slice(0, 600) : "",
+      updateNote:
+        typeof analysis.update_note === "string"
+          ? softenCausality(analysis.update_note).slice(0, 400)
+          : "",
+      whatToWatch:
+        typeof analysis.what_to_watch === "string" ? analysis.what_to_watch.slice(0, 600) : "",
       sourceIdentities: identities,
       reactions: [],
     });
@@ -524,4 +545,3 @@ export async function discoverImpactEvents(input: {
   events.sort((a, b) => b.importance - a.importance);
   return { ...base, events };
 }
-

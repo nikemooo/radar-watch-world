@@ -36,7 +36,6 @@ type RadarRow = Database["public"]["Tables"]["radars"]["Row"];
 /** Extra grace over the slice deadline before the request stops waiting. */
 const HARD_CAP_MS = 12_000;
 
-
 export type SweepStart =
   | { state: "completed" | "partial"; result: RunResult; runId: string | null; startedAt: string }
   | { state: "running"; startedAt: string; runId: string | null };
@@ -113,7 +112,12 @@ export async function startRadarSweep(
         // out loud is the whole point: a silent warning is what made sweeps
         // restart from query planning forever.
         console.error(
-          JSON.stringify({ event: "run_not_resumable", run_id: claim.runId, radar_id: radar.id, error: message }),
+          JSON.stringify({
+            event: "run_not_resumable",
+            run_id: claim.runId,
+            radar_id: radar.id,
+            error: message,
+          }),
         );
       }
       if (claim.runId) {
@@ -136,7 +140,6 @@ export async function startRadarSweep(
       await releaseRadar(db, radar.id, claim.runId);
       console.error(`[radar:sweep] radar ${radar.id} failed — ${message}`);
 
-
       throw err;
     } finally {
       tracker.stop();
@@ -150,21 +153,29 @@ export async function startRadarSweep(
   sweep.catch(() => undefined); // handled above; prevents unhandled rejection
 
   const raced = await Promise.race([
-    sweep.then((result) => ({ done: true as const, result })).catch((error: unknown) => {
-      if (options.propagateFailure && !isSweepPaused(error)) throw error;
-      return { done: false as const };
-    }),
+    sweep
+      .then((result) => ({ done: true as const, result }))
+      .catch((error: unknown) => {
+        if (options.propagateFailure && !isSweepPaused(error)) throw error;
+        return { done: false as const };
+      }),
     new Promise<{ done: false }>((resolve) =>
-      setTimeout(() => resolve({ done: false as const }), (options.inlineWaitMs ?? UI_SLICE_MS) + HARD_CAP_MS),
+      setTimeout(
+        () => resolve({ done: false as const }),
+        (options.inlineWaitMs ?? UI_SLICE_MS) + HARD_CAP_MS,
+      ),
     ),
   ]);
 
   if (raced.done)
-    return { state: raced.result.status === "partial" ? "partial" : "completed", result: raced.result, runId: claim.runId, startedAt };
+    return {
+      state: raced.result.status === "partial" ? "partial" : "completed",
+      result: raced.result,
+      runId: claim.runId,
+      startedAt,
+    };
   return { state: "running", startedAt, runId: claim.runId };
-
 }
-
 
 /** Reads the persisted truth of the most recent run for a radar. */
 export async function readSweepStatus(

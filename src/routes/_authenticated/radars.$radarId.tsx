@@ -45,6 +45,8 @@ export const Route = createFileRoute("/_authenticated/radars/$radarId")({
       { name: "description", content: "What this radar is watching, and everything it has found." },
       { property: "og:title", content: "Radar detail — Radar" },
       { property: "og:description", content: "What this radar is watching and what it found." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: RadarDetail,
@@ -151,6 +153,8 @@ function RadarDetail() {
     onSuccess: (outcome) => {
       if (outcome.state === "running") {
         toast.success(t("detail.toast.started"));
+      } else if (outcome.state === "partial") {
+        toast(t("detail.status.partial"));
       } else {
         const r = outcome.result as { alertsCreated?: number; runType?: string; itemsFound?: number };
         const created = r?.alertsCreated ?? 0;

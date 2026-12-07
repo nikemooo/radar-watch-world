@@ -47,9 +47,8 @@ export async function startDueRadars(
   requireMonitoringDbSuccess(error, "scheduler.read_due_radars");
 
   const started: StartedRadar[] = [];
-  const { effectiveRunLimits, getEntitlements, logInternalExemption, pauseRadarsBeyondLimit } = await import(
-    "../billing/entitlements.server"
-  );
+  const { effectiveRunLimits, getEntitlements, logInternalExemption, pauseRadarsBeyondLimit } =
+    await import("../billing/entitlements.server");
   const pausedThisTick = new Set<string>();
   for (const radar of (data ?? []) as RadarRow[]) {
     if (!isDue(radar as unknown as SchedulableRadar, now)) continue;
@@ -64,7 +63,9 @@ export async function startDueRadars(
     const limits = effectiveRunLimits(entitlements);
     const earliestAt = schedulerEarliestAt(radar.last_run_at, limits.minCheckIntervalMinutes);
     if (earliestAt !== null && earliestAt > now) {
-      const deferredAt = new Date(Math.max(Date.parse(radar.next_run_at), earliestAt)).toISOString();
+      const deferredAt = new Date(
+        Math.max(Date.parse(radar.next_run_at), earliestAt),
+      ).toISOString();
       const { error: deferError } = await db
         .from("radars")
         .update({ next_run_at: deferredAt })

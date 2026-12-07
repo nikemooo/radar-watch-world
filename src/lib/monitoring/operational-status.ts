@@ -13,7 +13,11 @@ export function effectiveDueAt(nextAt: string | null, earliestAt: number | null)
   return Number.isFinite(at) ? Math.max(at, earliestAt ?? at) : null;
 }
 
-export function needsDriftWarning(dueAt: number | null, lastSuccessAt: string | null, now: number): boolean {
+export function needsDriftWarning(
+  dueAt: number | null,
+  lastSuccessAt: string | null,
+  now: number,
+): boolean {
   if (dueAt === null || dueAt > now) return false;
   const success = lastSuccessAt ? Date.parse(lastSuccessAt) : NaN;
   // A daily/weekly radar is not broken just because its next run only now became due.
@@ -22,12 +26,13 @@ export function needsDriftWarning(dueAt: number | null, lastSuccessAt: string | 
 }
 
 export function analysisFailureCode(error: unknown): string {
-  if (error && typeof error === 'object' && 'status' in error && error.status === 402) return 'ai_credits_exhausted';
-  return 'analysis_failed';
+  if (error && typeof error === "object" && "status" in error && error.status === 402)
+    return "ai_credits_exhausted";
+  return "analysis_failed";
 }
 
-export function terminalSweepState(status: string): 'running' | 'completed' | 'partial' | 'failed' {
-  if (status === 'running') return 'running';
-  if (status === 'partial') return 'partial';
-  return status === 'completed' || status === 'ok' ? 'completed' : 'failed';
+export function terminalSweepState(status: string): "running" | "completed" | "partial" | "failed" {
+  if (status === "running") return "running";
+  if (status === "partial") return "partial";
+  return status === "completed" || status === "ok" ? "completed" : "failed";
 }
