@@ -1,0 +1,1 @@
+ALTER POLICY "Plan prices are public" ON public.plan_prices USING (active = true);

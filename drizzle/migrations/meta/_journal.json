@@ -29,6 +29,13 @@
       "when": 1796685881930,
       "tag": "0003_monitoring_operational_health",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796686707950,
+      "tag": "0004_restrict_public_plan_prices_to_active",
+      "breakpoints": true
     }
   ]
 }
