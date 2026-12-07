@@ -182,7 +182,7 @@ export async function searchWithFailover<Doc>(input: {
       continue;
     }
     attemptedCount += 1;
-    log(`[radar:discovery] provider_attempted=${provider.id} query="${input.query.slice(0, 120)}"`);
+    log(`[radar:discovery] provider_attempted=${provider.id}`);
     try {
       const documents = await execute(provider, input.query, input.limit);
       cost += provider.costPerRequest;

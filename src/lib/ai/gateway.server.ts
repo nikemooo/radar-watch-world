@@ -2,6 +2,8 @@
  * AI layer — single point of contact with the Lovable AI Gateway.
  * Swapping or adding models happens here, never in feature code.
  */
+import { costFetch } from "../costs/journal.server";
+
 const GATEWAY_URL = "https://ai.gateway.lovable.dev/v1/chat/completions";
 
 export const MODELS = {
@@ -56,7 +58,7 @@ export async function chatJson<T>(opts: {
   ];
 
 
-  const response = await fetch(GATEWAY_URL, {
+  const response = await costFetch(GATEWAY_URL, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${apiKey}`,

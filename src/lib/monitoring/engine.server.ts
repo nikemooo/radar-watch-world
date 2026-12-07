@@ -14,6 +14,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { withCostContext, setCostRunId } from "../costs/journal.server";
 import { computeNextRunAt } from "./schedule";
 import { chatJson, MODELS } from "../ai/gateway.server";
 import { researchQueries, type ResearchResult, type SearchDocument } from "../search/providers.server";
@@ -551,6 +552,14 @@ export async function runRadarCycle(
   radar: RadarRow,
   options: RunOptions = {},
 ): Promise<RunResult> {
+  return withCostContext({ userId: radar.user_id, radarId: radar.id, runId: options.runId ?? null }, () => runRadarCycleScoped(db, radar, options));
+}
+
+async function runRadarCycleScoped(
+  db: Db,
+  radar: RadarRow,
+  options: RunOptions,
+): Promise<RunResult> {
   const config: RadarConfig = asConfig(radar.config);
   // Market Monitoring runs on its own engine. Dispatch before any product
   // state is set up so the two engines never share a code path.
@@ -576,6 +585,7 @@ export async function runRadarCycle(
         }
       : await beginRun(db, radar);
   const runId = claim.runId;
+  setCostRunId(runId);
   const started = claim.startedAt;
   const scanPhase = claim.scanPhase;
   const ownsTracker = !options.tracker;

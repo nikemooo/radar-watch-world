@@ -175,6 +175,106 @@ export type Database = {
         }
         Relationships: []
       }
+      cost_events: {
+        Row: {
+          actual_usd: number | null
+          attempt_id: string
+          billing_month: string
+          cached_input_tokens: number | null
+          cost_basis: string
+          estimated_usd: number | null
+          finished_at: string | null
+          http_status: number | null
+          id: string
+          input_tokens: number | null
+          model: string | null
+          operation: string
+          operation_key: string
+          output_tokens: number | null
+          provider: string
+          provider_request_id: string | null
+          radar_id: string | null
+          rate_version: string | null
+          request_count: number
+          reserved_usd: number
+          run_id: string | null
+          search_count: number | null
+          started_at: string
+          status: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          actual_usd?: number | null
+          attempt_id: string
+          billing_month?: string
+          cached_input_tokens?: number | null
+          cost_basis?: string
+          estimated_usd?: number | null
+          finished_at?: string | null
+          http_status?: number | null
+          id?: string
+          input_tokens?: number | null
+          model?: string | null
+          operation: string
+          operation_key: string
+          output_tokens?: number | null
+          provider: string
+          provider_request_id?: string | null
+          radar_id?: string | null
+          rate_version?: string | null
+          request_count?: number
+          reserved_usd?: number
+          run_id?: string | null
+          search_count?: number | null
+          started_at?: string
+          status?: string
+          user_id?: string | null
+        }
+        Update: {
+          actual_usd?: number | null
+          attempt_id?: string
+          billing_month?: string
+          cached_input_tokens?: number | null
+          cost_basis?: string
+          estimated_usd?: number | null
+          finished_at?: string | null
+          http_status?: number | null
+          id?: string
+          input_tokens?: number | null
+          model?: string | null
+          operation?: string
+          operation_key?: string
+          output_tokens?: number | null
+          provider?: string
+          provider_request_id?: string | null
+          radar_id?: string | null
+          rate_version?: string | null
+          request_count?: number
+          reserved_usd?: number
+          run_id?: string | null
+          search_count?: number | null
+          started_at?: string
+          status?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cost_events_radar_id_fkey"
+            columns: ["radar_id"]
+            isOneToOne: false
+            referencedRelation: "radars"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cost_events_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "monitor_runs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       finding_changes: {
         Row: {
           attribute: string

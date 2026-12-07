@@ -1,3 +1,4 @@
+import { costFetch } from "../costs/journal.server";
 /**
  * Yahoo Finance chart feed — the redundant market-data source.
  *
@@ -171,7 +172,7 @@ async function chart(
   for (const host of hosts) {
     const url = `https://${host}/v8/finance/chart/${encodeURIComponent(symbol)}?${params}`;
     try {
-      const res = await fetch(url, {
+      const res = await costFetch(url, {
         headers: { "User-Agent": UA, Accept: "application/json" },
         signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       });

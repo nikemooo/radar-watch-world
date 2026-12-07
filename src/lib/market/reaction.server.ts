@@ -1,3 +1,4 @@
+import { costFetch } from "../costs/journal.server";
 /**
  * Market Reaction Engine — V3.
  *
@@ -106,7 +107,7 @@ async function coingeckoSeries(id: string, fromMs: number, toMs: number): Promis
   const url =
     `https://api.coingecko.com/api/v3/coins/${encodeURIComponent(id)}/market_chart/range` +
     `?vs_currency=usd&from=${Math.floor(fromMs / 1000)}&to=${Math.ceil(toMs / 1000)}`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+  const res = await costFetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
   if (!res.ok) throw new Error(`coingecko HTTP ${res.status}`);
   const json = (await res.json()) as { prices?: [number, number][] };
   return (json.prices ?? [])

@@ -20,6 +20,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { withCostContext, setCostRunId } from "../costs/journal.server";
 import { asConfig } from "../radar-types";
 import {
   beginRun,
@@ -69,6 +70,14 @@ export async function runMarketCycle(
   radar: RadarRow,
   options: RunOptions = {},
 ): Promise<RunResult> {
+  return withCostContext({ userId: radar.user_id, radarId: radar.id, runId: options.runId ?? null }, () => runMarketCycleScoped(db, radar, options));
+}
+
+async function runMarketCycleScoped(
+  db: Db,
+  radar: RadarRow,
+  options: RunOptions,
+): Promise<RunResult> {
   const config = asConfig(radar.config);
   const configured = asMarketSpec(config.market);
   if (!configured) throw new Error("This radar has no market instrument configured.");
@@ -88,6 +97,7 @@ export async function runMarketCycle(
         }
       : await beginRun(db, radar);
   const runId = claim.runId;
+  setCostRunId(runId);
   const ownsTracker = !options.tracker;
   const tracker: RunTracker = options.tracker ?? startRunHeartbeat(db, runId);
   const checkpoints: CheckpointStore =

@@ -2,6 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { allowSearchProvider, openAiFallbackEnabled } from "@/lib/search/fallback-policy.server";
 import { discoveryCooldowns, researchQueries } from "@/lib/search/providers.server";
 
+// This suite isolates provider selection; physical journal writes have their own integration tests.
+vi.mock("@/lib/costs/journal.server", () => ({
+  costFetch: (input: RequestInfo | URL, init?: RequestInit) => fetch(input, init),
+}));
+
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 describe("paid OpenAI fallback", () => {

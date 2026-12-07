@@ -1,3 +1,4 @@
+import { costFetch } from "../costs/journal.server";
 /**
  * Index-page expansion.
  *
@@ -115,7 +116,7 @@ function absolutize(href: string, base: string): string | null {
 
 async function readViaExa(urls: string[]): Promise<Map<string, { text: string; links: string[]; title?: string }>> {
   const out = new Map<string, { text: string; links: string[]; title?: string }>();
-  const res = await fetch("https://api.exa.ai/contents", {
+  const res = await costFetch("https://api.exa.ai/contents", {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-api-key": process.env["EXA_API_KEY"]! },
     body: JSON.stringify({
@@ -141,7 +142,7 @@ async function readViaExa(urls: string[]): Promise<Map<string, { text: string; l
 
 async function readViaHttp(url: string): Promise<{ text: string; links: string[]; html: string } | null> {
   try {
-    const res = await fetch(url, {
+    const res = await costFetch(url, {
       redirect: "follow",
       headers: {
         "User-Agent": "RadarBot/1.0 (+personal monitoring; respects robots and rate limits)",
@@ -346,7 +347,7 @@ async function readIndexPage(
         links = page.links;
       }
     } catch (err) {
-      console.warn(`[radar:index] contents read failed for ${url} — ${(err as Error).message}`);
+      console.warn("[radar:index] contents read failed");
     }
   }
   // The raw document is what carries item cards, so it is always attempted:

@@ -13,3 +13,4 @@
 - Search callers label their research purpose through `search/fallback-policy.server.ts`; paid OpenAI fallback is opt-in for discovery and excluded from event/market research because it supplies no reliable publication timestamps.
 - Operational status is restricted by the separate monitoring_operators access table before privileged reads; diagnostics only read scheduling and write warnings, never invoke sweep/recovery functions, so observing operations cannot start work.
 - Existing ticks persist health only after successful database work; market analysis/discovery failures produce terminal partial runs without advancing successful-sweep or news-watermark timestamps, so outages cannot masquerade as successful monitoring.
+- Journal provider attempts at the physical fetch boundary using costs/journal.server.ts; propagate sweep identity through isolated async context and store only allowlisted counters so retries are counted and request content is never retained.

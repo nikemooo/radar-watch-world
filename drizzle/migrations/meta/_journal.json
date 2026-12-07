@@ -36,6 +36,20 @@
       "when": 1796686707950,
       "tag": "0004_restrict_public_plan_prices_to_active",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796687071765,
+      "tag": "0005_create_cost_events_journal",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796687242328,
+      "tag": "0006_cost_journal_explicit_privileges",
+      "breakpoints": true
     }
   ]
 }

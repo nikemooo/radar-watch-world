@@ -1,3 +1,4 @@
+import { costFetch } from "../costs/journal.server";
 /**
  * Market data collection — multi-source with consensus.
  *
@@ -118,7 +119,7 @@ function parseStooqCsv(csv: string): { close: number; date: string; time: string
 
 async function stooqFetch(symbol: string): Promise<{ close: number; date: string; time: string } | null> {
   const url = `https://stooq.com/q/l/?s=${encodeURIComponent(symbol)}&f=sd2t2ohlcv&h&e=csv`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+  const res = await costFetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
   if (!res.ok) return null;
   return parseStooqCsv(await res.text());
 }
@@ -147,7 +148,7 @@ async function stooqQuote(symbol: string, instrument: MarketInstrument): Promise
 
 async function frankfurterQuote(base: string, quote: string): Promise<SourceQuote | null> {
   const url = `https://api.frankfurter.dev/v1/latest?base=${encodeURIComponent(base)}&symbols=${encodeURIComponent(quote)}`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+  const res = await costFetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
   if (!res.ok) throw new Error(`frankfurter HTTP ${res.status}`);
   const json = (await res.json()) as { date?: string; rates?: Record<string, number> };
   const value = json.rates?.[quote];
@@ -168,7 +169,7 @@ async function coingeckoQuote(
   instrument: MarketInstrument,
 ): Promise<SourceQuote | null> {
   const url = `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(id)}&vs_currencies=${encodeURIComponent(vsCurrency)}&include_last_updated_at=true`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+  const res = await costFetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
   if (!res.ok) throw new Error(`coingecko HTTP ${res.status}`);
   const json = (await res.json()) as Record<string, Record<string, number | undefined> | undefined>;
   const entry = json[id];
@@ -209,7 +210,7 @@ async function binanceQuote(
 ): Promise<SourceQuote | null> {
   const pair = `${base.toUpperCase()}USDT`;
   const url = `https://api.binance.com/api/v3/ticker/price?symbol=${pair}`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+  const res = await costFetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
   if (!res.ok) throw new Error(`binance HTTP ${res.status}`);
   const json = (await res.json()) as { price?: string };
   const value = Number(json.price);

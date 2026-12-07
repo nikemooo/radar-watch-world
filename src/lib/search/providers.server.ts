@@ -1,3 +1,4 @@
+import { costFetch } from "../costs/journal.server";
 /**
  * Search layer.
  *
@@ -81,7 +82,7 @@ const exaProvider: SearchProvider = {
     const retrieved_at = new Date().toISOString();
     let res: Response;
     try {
-      res = await fetch("https://api.exa.ai/search", {
+      res = await costFetch("https://api.exa.ai/search", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -144,7 +145,7 @@ const braveProvider: SearchProvider = {
     url.searchParams.set("count", String(limit));
     let res: Response;
     try {
-      res = await fetch(url, {
+      res = await costFetch(url, {
         headers: {
           Accept: "application/json",
           "X-Subscription-Token": process.env["BRAVE_SEARCH_API_KEY"]!,
@@ -192,7 +193,7 @@ const openAiProvider: SearchProvider = {
     const retrieved_at = new Date().toISOString();
     let res: Response;
     try {
-      res = await fetch("https://api.openai.com/v1/responses", {
+      res = await costFetch("https://api.openai.com/v1/responses", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -265,7 +266,7 @@ const duckDuckGoProvider: SearchProvider = {
     const retrieved_at = new Date().toISOString();
     let res: Response;
     try {
-      res = await fetch("https://html.duckduckgo.com/html/", {
+      res = await costFetch("https://html.duckduckgo.com/html/", {
         method: "POST",
         headers: {
           "Content-Type": "application/x-www-form-urlencoded",
@@ -459,7 +460,7 @@ export async function researchQueries(
 
   for (const query of queries.slice(0, maxQueries)) {
     requests += 1;
-    console.info(`[radar:search] query -> ${query}`);
+    console.info("[radar:search] query started");
     const outcome = await searchWithFailover<SearchDocument>({
       providers: chain,
       query,
@@ -478,7 +479,7 @@ export async function researchQueries(
     if (!outcome.provider) {
       failures += 1;
       allFailed += 1;
-      console.error(`[radar:discovery] all providers failed for query "${query.slice(0, 120)}"`);
+      console.error("[radar:discovery] all providers failed");
       continue;
     }
     successes += 1;

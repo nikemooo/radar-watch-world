@@ -1,3 +1,4 @@
+import { costFetch } from "../costs/journal.server";
 /**
  * Detail-page fetching layer.
  *
@@ -64,7 +65,7 @@ function isFetchableUrl(url: string): boolean {
 
 async function fetchViaExa(urls: string[], maxChars: number): Promise<DetailFetchResult> {
   const fetched_at = new Date().toISOString();
-  const res = await fetch("https://api.exa.ai/contents", {
+  const res = await costFetch("https://api.exa.ai/contents", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -170,7 +171,7 @@ function stripHtml(html: string): { title: string | null; text: string } {
 
 async function fetchViaHttp(url: string, maxChars: number): Promise<FetchedPage | { url: string; reason: string }> {
   try {
-    const res = await fetch(url, {
+    const res = await costFetch(url, {
       redirect: "follow",
       headers: {
         "User-Agent": "RadarBot/1.0 (+personal monitoring; respects robots and rate limits)",
