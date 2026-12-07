@@ -25,6 +25,7 @@ import { beginRun, type RunClaim, type RunOptions, type RunResult } from "../mon
 import { startRunHeartbeat, type RunTracker } from "../monitoring/heartbeat.server";
 import { createCheckpointStore, type CheckpointStore } from "../monitoring/checkpoints.server";
 import { SweepPaused } from "../monitoring/slice";
+import { analysisFailureCode } from "../monitoring/operational-status";
 import { computeNextRunAt } from "../monitoring/schedule";
 import type { RunPhase } from "../monitoring/lifecycle";
 import { asMarketSpec } from "./types";
@@ -154,7 +155,8 @@ export async function runMarketCycle(
     const observedAt = consensus.quotes
       .map((q) => q.observedAt)
       .sort()
-      .at(-1)!;
+      .at(-1);
+    if (!observedAt) throw new Error("Market observation has no timestamp");
 
     // 3. History BEFORE this point — window references for rules and UI.
     const { data: historyRows } = await db
@@ -265,6 +267,8 @@ export async function runMarketCycle(
     let eventsDetected = 0;
     let eventsSignificant = 0;
     let eventCost = 0;
+    let eventFailure: string | null = null;
+    if (spec.impact !== null) {
     try {
       const { data: knownRows } = await db
         .from("market_events")
@@ -311,6 +315,7 @@ export async function runMarketCycle(
       );
       eventCost = discovery.costEstimate;
       eventsDetected = discovery.events.length;
+      eventFailure = discovery.analysisFailure ?? (discovery.discoveryFailed ? "event_discovery_failed" : null);
 
       // One situation, one notification: everything below is the alert layer's
       // memory of what the user has already been told during this sweep.
@@ -501,12 +506,14 @@ export async function runMarketCycle(
           { onConflict: "radar_id,event_key", ignoreDuplicates: false },
         );
       }
-      memory["market_events_swept_at"] = nowIso;
+      if (!eventFailure) memory["market_events_swept_at"] = nowIso;
 
     } catch (err) {
       if (err instanceof SweepPaused) throw err;
       // Event discovery is additive: a failure must never fail the numeric sweep.
       console.error(`[radar:market-events] sweep failed: ${(err as Error).message}`);
+      eventFailure = analysisFailureCode(err);
+    }
     }
 
 
@@ -516,7 +523,9 @@ export async function runMarketCycle(
     const nextRunAt = computeNextRunAt(radar.frequency, finishedAt, radar.status, options.minCheckIntervalMinutes ?? 0);
     const marketMemory = { ...memory, market_rules: evaluation.nextState };
     await patchRun({
-      status: "completed",
+      status: eventFailure ? "partial" : "completed",
+      failure_reason: eventFailure,
+      error: eventFailure ? "Analysen kunde inte slutföras" : null,
       current_phase: "completed",
       items_found: 1 + eventsDetected,
       new_items: 0,
@@ -529,7 +538,7 @@ export async function runMarketCycle(
       provider: collection.provider,
       finished_at: finishedAt,
       worker_finished_at: finishedAt,
-      termination_reason: "completed",
+      termination_reason: eventFailure ? "partial_analysis" : "completed",
       ...(radar.baseline_completed ? {} : { first_useful_result_at: finishedAt }),
     });
     await db
@@ -537,9 +546,9 @@ export async function runMarketCycle(
       .update({
         last_run_at: finishedAt,
         next_run_at: nextRunAt,
-        last_successful_sweep_at: finishedAt,
+        ...(!eventFailure ? { last_successful_sweep_at: finishedAt } : {}),
         memory: marketMemory as never,
-        ...(isBaseline
+        ...(isBaseline && !eventFailure
           ? {
               baseline_completed: true,
               baseline_completed_at: finishedAt,
@@ -554,9 +563,9 @@ export async function runMarketCycle(
     await phase("completed");
 
     return {
-      status: "ok",
+      status: eventFailure ? "partial" : "ok",
       runType,
-      message: isBaseline
+      message: eventFailure ? "Analysen kunde inte slutföras" : isBaseline
         ? `Baseline established — ${spec.instrument.symbol} is ${formatValue(consensus.value)} (${
             spec.instrument.currency ?? spec.instrument.unit ?? ""
           }). ${eventsDetected} event${eventsDetected === 1 ? "" : "s"} on the timeline. The radar now watches it and alerts when your rules fire or a significant event hits.`
@@ -573,6 +582,16 @@ export async function runMarketCycle(
       sourcesRetrieved: consensus.quotes.length,
       costEstimate: collection.costEstimate,
     };
+  } catch (error) {
+    if (error instanceof SweepPaused) throw error;
+    // Database/checkpoint failures must still propagate to the endpoint observer.
+    if (error instanceof Error && (error.name === "CheckpointWriteError" || error.name === "MonitoringDatabaseError")) throw error;
+    const finishedAt = new Date().toISOString();
+    const reason = currentPhase === "collecting_observations" ? "market_data_failed" : analysisFailureCode(error);
+    await patchRun({ status: "partial", current_phase: "completed", error: "Analysen kunde inte slutföras", failure_reason: reason, termination_reason: "partial_analysis", finished_at: finishedAt, worker_finished_at: finishedAt });
+    await db.from("radars").update({ last_run_at: finishedAt, next_run_at: computeNextRunAt(radar.frequency, finishedAt, radar.status, options.minCheckIntervalMinutes ?? 0) }).eq("id",radar.id).eq("status","active");
+    console.error(JSON.stringify({event:"market_cycle_partial",runId,reason}));
+    return {status:"partial",runType,message:"Analysen kunde inte slutföras",itemsFound:0,newItems:0,alertsCreated:0,provider:null};
   } finally {
     if (ownsTracker) tracker.stop();
     // Release the radar lock — but a paused run keeps it so the tick resumes it.

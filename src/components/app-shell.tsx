@@ -19,6 +19,8 @@ import { Wordmark } from "@/components/radar-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 import { useT, type TranslationKey } from "@/lib/i18n";
+import { useServerFn } from "@tanstack/react-start";
+import { getMonitoringAccess } from "@/lib/monitoring/operations.functions";
 
 interface NavItem {
   to: NonNullable<LinkProps["to"]>;
@@ -80,6 +82,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data: isAdmin } = useIsAdmin();
+  const monitoringAccess = useServerFn(getMonitoringAccess);
+  const { data: isOperator } = useQuery({queryKey:["monitoring-access"],queryFn:()=>monitoringAccess({})});
   const { data: unread } = useUnreadAlerts();
   const t = useT();
 
@@ -88,9 +92,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     return <div className="min-h-screen bg-background">{children}</div>;
   }
 
-  const nav = isAdmin
+  const baseNav = isAdmin
     ? [...primaryNav, { to: "/admin", label: "nav.admin" as TranslationKey, icon: Shield } satisfies NavItem]
     : primaryNav;
+  const nav = isOperator ? [...baseNav,{to:"/admin/monitoring",label:"ops.title" as TranslationKey,icon:Shield} satisfies NavItem] : baseNav;
 
   const signOut = async () => {
     await queryClient.cancelQueries();

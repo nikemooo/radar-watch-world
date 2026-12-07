@@ -11,3 +11,5 @@
 
 - Monitoring HTTP handlers authenticate operator credentials or the generated managed-cron helper through `monitoring/endpoint.server.ts` before loading privileged modules; missing/invalid credentials return 401 and its request-scoped database observer retains query failures even if an engine catches them, so cron cannot report healthy work after database errors.
 - Search callers label their research purpose through `search/fallback-policy.server.ts`; paid OpenAI fallback is opt-in for discovery and excluded from event/market research because it supplies no reliable publication timestamps.
+- Operational status is restricted by the separate monitoring_operators access table before privileged reads; diagnostics only read scheduling and write warnings, never invoke sweep/recovery functions, so observing operations cannot start work.
+- Existing ticks persist health only after successful database work; market analysis/discovery failures produce terminal partial runs without advancing successful-sweep or news-watermark timestamps, so outages cannot masquerade as successful monitoring.

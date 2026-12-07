@@ -40,12 +40,16 @@ async function handleTick(request: Request): Promise<Response> {
   });
   const reaped = await reapStaleRuns(supabaseAdmin);
   const started = await startDueRadars(supabaseAdmin, { limit: 5 });
+  const { readOperationalStatus, refreshDriftWarnings } = await import("@/lib/monitoring/operations.server");
+  const snapshot = await readOperationalStatus(supabaseAdmin);
+  const warnings = await refreshDriftWarnings(supabaseAdmin, snapshot);
 
   return Response.json({
     at: new Date().toISOString(),
     resumed: resumed.length,
     reaped: reaped.length,
     started: started.length,
+    driftWarnings: warnings.length,
     runs: { resumed, reaped: reaped.map((r) => r.runId), started },
   });
   });

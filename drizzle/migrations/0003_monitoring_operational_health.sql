@@ -1,0 +1,17 @@
+CREATE TABLE public.monitoring_operators (user_id uuid PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE);
+GRANT SELECT ON public.monitoring_operators TO authenticated;
+GRANT ALL ON public.monitoring_operators TO service_role;
+ALTER TABLE public.monitoring_operators ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Operator reads own access" ON public.monitoring_operators FOR SELECT TO authenticated USING (user_id = auth.uid());
+INSERT INTO public.monitoring_operators (user_id) VALUES ('b13133ff-d604-487b-9d0f-6d2ee9fde436');
+CREATE TABLE public.monitoring_health (endpoint text PRIMARY KEY CHECK (endpoint IN ('tick','reap','resume')), last_success_at timestamptz, last_error_at timestamptz, last_error text);
+GRANT SELECT ON public.monitoring_health TO authenticated;
+GRANT ALL ON public.monitoring_health TO service_role;
+ALTER TABLE public.monitoring_health ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Operator reads monitoring health" ON public.monitoring_health FOR SELECT TO authenticated USING (EXISTS (SELECT 1 FROM public.monitoring_operators o WHERE o.user_id=auth.uid()));
+CREATE TABLE public.monitoring_warnings (radar_id uuid PRIMARY KEY REFERENCES public.radars(id), detected_at timestamptz NOT NULL DEFAULT now(), last_success_at timestamptz, reason text NOT NULL CHECK (reason='no_success_12h'), resolved_at timestamptz);
+GRANT SELECT ON public.monitoring_warnings TO authenticated;
+GRANT ALL ON public.monitoring_warnings TO service_role;
+ALTER TABLE public.monitoring_warnings ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Operator reads monitoring warnings" ON public.monitoring_warnings FOR SELECT TO authenticated USING (EXISTS (SELECT 1 FROM public.monitoring_operators o WHERE o.user_id=auth.uid()));
+CREATE INDEX monitoring_warnings_open ON public.monitoring_warnings (detected_at) WHERE resolved_at IS NULL;

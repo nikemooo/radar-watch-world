@@ -43,6 +43,7 @@ import {
 import { countIndependent, identifyAll, type SourceIdentity } from "./syndication";
 import { measureReactions, peakMovePct, type MarketReaction } from "./reaction.server";
 import type { MarketMonitorSpec } from "./types";
+import { analysisFailureCode } from "../monitoring/operational-status";
 
 /** A stored event, as far as the discovery layer needs to know it. */
 export interface KnownEvent {
@@ -111,6 +112,7 @@ export interface EventDiscovery {
   searchFailures: number;
   costEstimate: number;
   discoveryFailed: boolean;
+  analysisFailure?: string | null;
 }
 
 const MAX_QUERIES = 4;
@@ -410,7 +412,7 @@ export async function discoverImpactEvents(input: {
     );
   } catch (err) {
     console.error(`[radar:market-events] analysis failed: ${(err as Error).message}`);
-    return base;
+    return { ...base, analysisFailure: analysisFailureCode(err) };
   }
 
   const events: ImpactEvent[] = [];

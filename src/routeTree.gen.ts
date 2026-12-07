@@ -23,6 +23,7 @@ import { Route as AuthenticatedOnboardingRouteImport } from './routes/_authentic
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as CheckoutReturnRouteImport } from './routes/checkout/return'
+import { Route as AuthenticatedAdminMonitoringRouteImport } from './routes/_authenticated/admin_.monitoring'
 import { Route as AuthenticatedAdminSearchLoopRouteImport } from './routes/_authenticated/admin_.search-loop'
 import { Route as AuthenticatedAdminSearchTestRouteImport } from './routes/_authenticated/admin_.search-test'
 import { Route as AuthenticatedEventsEventIdRouteImport } from './routes/_authenticated/events.$eventId'
@@ -107,6 +108,12 @@ const CheckoutReturnRoute = CheckoutReturnRouteImport.update({
   path: '/checkout/return',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedAdminMonitoringRoute =
+  AuthenticatedAdminMonitoringRouteImport.update({
+    id: '/admin_/monitoring',
+    path: '/admin/monitoring',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAdminSearchLoopRoute =
   AuthenticatedAdminSearchLoopRouteImport.update({
     id: '/admin_/search-loop',
@@ -195,6 +202,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/checkout/return': typeof CheckoutReturnRoute
+  '/admin/monitoring': typeof AuthenticatedAdminMonitoringRoute
   '/admin/search-loop': typeof AuthenticatedAdminSearchLoopRoute
   '/admin/search-test': typeof AuthenticatedAdminSearchTestRoute
   '/events/$eventId': typeof AuthenticatedEventsEventIdRoute
@@ -223,6 +231,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/checkout/return': typeof CheckoutReturnRoute
+  '/admin/monitoring': typeof AuthenticatedAdminMonitoringRoute
   '/admin/search-loop': typeof AuthenticatedAdminSearchLoopRoute
   '/admin/search-test': typeof AuthenticatedAdminSearchTestRoute
   '/events/$eventId': typeof AuthenticatedEventsEventIdRoute
@@ -253,6 +262,7 @@ export interface FileRoutesById {
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/checkout/return': typeof CheckoutReturnRoute
+  '/_authenticated/admin_/monitoring': typeof AuthenticatedAdminMonitoringRoute
   '/_authenticated/admin_/search-loop': typeof AuthenticatedAdminSearchLoopRoute
   '/_authenticated/admin_/search-test': typeof AuthenticatedAdminSearchTestRoute
   '/_authenticated/events/$eventId': typeof AuthenticatedEventsEventIdRoute
@@ -283,6 +293,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/auth/callback'
     | '/checkout/return'
+    | '/admin/monitoring'
     | '/admin/search-loop'
     | '/admin/search-test'
     | '/events/$eventId'
@@ -311,6 +322,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/auth/callback'
     | '/checkout/return'
+    | '/admin/monitoring'
     | '/admin/search-loop'
     | '/admin/search-test'
     | '/events/$eventId'
@@ -340,6 +352,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings'
     | '/auth/callback'
     | '/checkout/return'
+    | '/_authenticated/admin_/monitoring'
     | '/_authenticated/admin_/search-loop'
     | '/_authenticated/admin_/search-test'
     | '/_authenticated/events/$eventId'
@@ -471,6 +484,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CheckoutReturnRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/admin_/monitoring': {
+      id: '/_authenticated/admin_/monitoring'
+      path: '/admin/monitoring'
+      fullPath: '/admin/monitoring'
+      preLoaderRoute: typeof AuthenticatedAdminMonitoringRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin_/search-loop': {
       id: '/_authenticated/admin_/search-loop'
       path: '/admin/search-loop'
@@ -573,6 +593,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedIntelligenceRoute: typeof AuthenticatedIntelligenceRoute
   AuthenticatedOnboardingRoute: typeof AuthenticatedOnboardingRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
+  AuthenticatedAdminMonitoringRoute: typeof AuthenticatedAdminMonitoringRoute
   AuthenticatedAdminSearchLoopRoute: typeof AuthenticatedAdminSearchLoopRoute
   AuthenticatedAdminSearchTestRoute: typeof AuthenticatedAdminSearchTestRoute
   AuthenticatedEventsEventIdRoute: typeof AuthenticatedEventsEventIdRoute
@@ -589,6 +610,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedIntelligenceRoute: AuthenticatedIntelligenceRoute,
   AuthenticatedOnboardingRoute: AuthenticatedOnboardingRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
+  AuthenticatedAdminMonitoringRoute: AuthenticatedAdminMonitoringRoute,
   AuthenticatedAdminSearchLoopRoute: AuthenticatedAdminSearchLoopRoute,
   AuthenticatedAdminSearchTestRoute: AuthenticatedAdminSearchTestRoute,
   AuthenticatedEventsEventIdRoute: AuthenticatedEventsEventIdRoute,

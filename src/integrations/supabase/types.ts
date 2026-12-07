@@ -983,6 +983,82 @@ export type Database = {
           },
         ]
       }
+      monitoring_health: {
+        Row: {
+          endpoint: string
+          last_error: string | null
+          last_error_at: string | null
+          last_success_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          endpoint: string
+          last_error?: string | null
+          last_error_at?: string | null
+          last_success_at?: string | null
+        }
+        Update: {
+          endpoint?: string
+          last_error?: string | null
+          last_error_at?: string | null
+          last_success_at?: string | null
+        }
+        Relationships: []
+      }
+      monitoring_operators: {
+        Row: {
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          user_id: string
+        }
+        Update: {
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "monitoring_operators_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      monitoring_warnings: {
+        Row: {
+          detected_at: string
+          last_success_at: string | null
+          radar_id: string
+          reason: string
+          resolved_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          detected_at?: string
+          last_success_at?: string | null
+          radar_id: string
+          reason: string
+          resolved_at?: string | null
+        }
+        Update: {
+          detected_at?: string
+          last_success_at?: string | null
+          radar_id?: string
+          reason?: string
+          resolved_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "monitoring_warnings_radar_id_fkey"
+            columns: ["radar_id"]
+            isOneToOne: true
+            referencedRelation: "radars"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       plan_prices: {
         Row: {
           active: boolean

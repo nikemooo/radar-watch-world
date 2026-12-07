@@ -16,6 +16,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { computeNextRunAt, isDue, type SchedulableRadar } from "./schedule";
 import { requireMonitoringDbSuccess } from "./endpoint.server";
+import { schedulerEarliestAt } from "./operational-status";
 
 type Db = SupabaseClient<Database>;
 type RadarRow = Database["public"]["Tables"]["radars"]["Row"];
@@ -61,9 +62,7 @@ export async function startDueRadars(
     }
     if (pausedThisTick.has(radar.id)) continue;
     const limits = effectiveRunLimits(entitlements);
-    const earliestAt = radar.last_run_at && limits.minCheckIntervalMinutes > 0
-      ? new Date(radar.last_run_at).getTime() + limits.minCheckIntervalMinutes * 60_000
-      : null;
+    const earliestAt = schedulerEarliestAt(radar.last_run_at, limits.minCheckIntervalMinutes);
     if (earliestAt !== null && earliestAt > now) {
       const deferredAt = new Date(Math.max(Date.parse(radar.next_run_at), earliestAt)).toISOString();
       const { error: deferError } = await db

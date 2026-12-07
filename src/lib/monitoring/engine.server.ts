@@ -228,7 +228,7 @@ function documentBlock(docs: SearchDocument[]) {
 }
 
 export interface RunResult {
-  status: "ok" | "no_provider" | "error";
+  status: "ok" | "partial" | "no_provider" | "error";
   runType: "baseline" | "incremental";
   message?: string | undefined;
   itemsFound: number;

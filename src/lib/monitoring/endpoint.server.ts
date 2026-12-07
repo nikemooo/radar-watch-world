@@ -24,17 +24,29 @@ export async function monitoringEndpoint(
   const denied = await authenticateMonitoringRequest(request);
   if (denied) return denied;
   let databaseFailure: (() => string | null) | undefined;
+  let healthDb: MonitoringDb | undefined;
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    healthDb = supabaseAdmin;
     const observed = observeMonitoringDatabase(supabaseAdmin);
     databaseFailure = observed.failure;
     const response = await work(observed.db);
     if (observed.failure()) throw new MonitoringDatabaseError("request");
+    if (!response.ok) throw new Error("Monitoring response failed");
+    const { recordMonitoringHealth } = await import("./operations.server");
+    await recordMonitoringHealth(supabaseAdmin, endpoint, null);
     return response;
   } catch (error) {
     // Log only a fixed category/code, never provider messages, requests or credentials.
     const name = error instanceof Error ? error.name : "UnknownError";
-    console.error(JSON.stringify({ event: "monitoring_endpoint_failed", endpoint, category: databaseFailure?.() ?? (name === "MonitoringDatabaseError" ? "database" : "work_failed") }));
+    const category = databaseFailure?.() ?? (name === "MonitoringDatabaseError" ? "database" : "work_failed");
+    console.error(JSON.stringify({ event: "monitoring_endpoint_failed", endpoint, category }));
+    if (healthDb) {
+      try {
+        const { recordMonitoringHealth } = await import("./operations.server");
+        await recordMonitoringHealth(healthDb, endpoint, category);
+      } catch { console.error(JSON.stringify({ event: "monitoring_health_unavailable", endpoint })); }
+    }
     return Response.json({ error: "Monitoring work failed", endpoint }, { status: 503 });
   }
 }

@@ -28,6 +28,7 @@ import { resumeInterruptedRuns } from "./continuation.server";
 import { phaseLabel } from "./lifecycle";
 import { deadlineFromNow, isSweepPaused, UI_SLICE_MS } from "./slice";
 import { requireMonitoringDbSuccess } from "./endpoint.server";
+import { terminalSweepState } from "./operational-status";
 
 type Db = SupabaseClient<Database>;
 type RadarRow = Database["public"]["Tables"]["radars"]["Row"];
@@ -37,11 +38,11 @@ const HARD_CAP_MS = 12_000;
 
 
 export type SweepStart =
-  | { state: "completed"; result: RunResult; runId: string | null; startedAt: string }
+  | { state: "completed" | "partial"; result: RunResult; runId: string | null; startedAt: string }
   | { state: "running"; startedAt: string; runId: string | null };
 
 export type SweepStatus = {
-  state: "running" | "completed" | "failed" | "none";
+  state: "running" | "completed" | "partial" | "failed" | "none";
   runId: string | null;
   runType: string | null;
   status: string | null;
@@ -159,7 +160,7 @@ export async function startRadarSweep(
   ]);
 
   if (raced.done)
-    return { state: "completed", result: raced.result, runId: claim.runId, startedAt };
+    return { state: raced.result.status === "partial" ? "partial" : "completed", result: raced.result, runId: claim.runId, startedAt };
   return { state: "running", startedAt, runId: claim.runId };
 
 }
@@ -227,12 +228,7 @@ export async function readSweepStatus(
   }
 
   const status = run.status;
-  const state: SweepStatus["state"] =
-    status === "running"
-      ? "running"
-      : status === "completed" || status === "ok"
-        ? "completed"
-        : "failed";
+  const state: SweepStatus["state"] = terminalSweepState(status);
 
   return {
     state,

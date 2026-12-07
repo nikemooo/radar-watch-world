@@ -278,6 +278,7 @@ function RadarDetail() {
   const rejected = settled.filter((f) => statusOf(f) === "reject");
   const running = sweepStatus?.state === "running";
   const latestRun = data.runs[0];
+  const partial = !running && (sweepStatus?.state === "partial" || latestRun?.status === "partial");
   const interrupted =
     (sweepStatus?.state === "failed" && !!sweepStatus.failureReason) ||
     latestRun?.status === "failed" ||
@@ -297,7 +298,7 @@ function RadarDetail() {
     : t("detail.status.scanning");
   const statusLine = scanning
     ? `${phaseText}…`
-    : radar.scan_state === "MONITORING"
+    : partial ? t("detail.status.partial") : radar.scan_state === "MONITORING"
       ? t("detail.status.monitoring")
       : t("detail.status.ready");
 
@@ -314,7 +315,7 @@ function RadarDetail() {
           <h1 className="text-2xl font-semibold tracking-tight">{radar.name}</h1>
           <p className="mt-2 flex flex-wrap items-center gap-x-3 text-sm">
             <span className={scanning ? "text-muted-foreground" : "text-interesting"}>
-              {scanning ? "🔎" : "🟢"} {statusLine}
+              {scanning ? "🔎" : partial ? "◐" : "🟢"} {statusLine}
             </span>
             <span className="text-muted-foreground">
               {isMarket
@@ -371,7 +372,8 @@ function RadarDetail() {
         </div>
       </header>
 
-      {interrupted && (
+      {partial && <p role="status" className="border-l-2 border-border pl-4 text-sm text-muted-foreground">{t("detail.status.partial")}</p>}
+      {interrupted && !partial && (
         <section className="panel p-5">
           <p className="text-sm font-medium">{t("detail.interrupted.title")}</p>
           <p className="mt-1 text-sm text-muted-foreground">
