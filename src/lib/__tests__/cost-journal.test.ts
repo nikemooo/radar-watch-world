@@ -18,9 +18,9 @@ const databaseFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit)
     const args = body as { p_event: Row; p_units: number };
     const event = args.p_event;
     const noFee = event.provider === "yahoo";
-    const amount = noFee ? 0 : event.provider === "lovable_ai" ? 1 : event.provider === "brave" ? 0.003 : event.operation === "contents" ? 0.001 * args.p_units : 0.005;
+    const amount = noFee ? 0 : event.provider === "lovable_ai" ? 0.10 : event.operation === "contents" ? 0.002 * args.p_units : 0.03 * args.p_units;
     rows.push({ ...event, status: "reserved", request_count: 1, actual_usd: null, reserved_usd: amount,
-      estimated_usd: noFee ? 0 : null, cost_basis: noFee ? "no_direct_fee" : "unknown" });
+      estimated_usd: amount, cost_basis: noFee ? "no_direct_fee" : "rate_estimate" });
     return Response.json({ allowed: true });
   }
   if (request.method === "PATCH") {
@@ -51,7 +51,7 @@ describe("physical cost journal", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ input_tokens: 120, output_tokens: 30, cached_input_tokens: 40,
       user_id: "user-A", radar_id: "radar-A", run_id: "run-A", status: "succeeded",
-      estimated_usd: null, cost_basis: "unknown", reserved_usd: 1 });
+      estimated_usd: 0.10, cost_basis: "rate_estimate", reserved_usd: 0.10 });
     const journal = JSON.stringify(writes);
     expect(journal).not.toContain("private-system-fixture");
     expect(journal).not.toContain("private-prompt-fixture");
@@ -61,11 +61,11 @@ describe("physical cost journal", () => {
 
   it("counts every physical attempt without persisting the search text", async () => {
     const provider = vi.fn(async () => new Response("", { status: 503 }));
-    for (let i = 0; i < 3; i++) await costFetch("https://api.search.brave.com/res/v1/web/search?q=private-query-fixture", {}, { db, fetch: provider });
+    for (let i = 0; i < 3; i++) await costFetch("https://api.exa.ai/search", { body: JSON.stringify({ query: "private-query-fixture", numResults: 8 }) }, { db, fetch: provider });
     expect(provider).toHaveBeenCalledTimes(3);
     expect(rows).toHaveLength(3);
     expect(new Set(rows.map((row) => row.attempt_id)).size).toBe(3);
-    expect(rows.reduce((sum, row) => sum + (row.reserved_usd ?? 0), 0)).toBeCloseTo(0.009);
+    expect(rows.reduce((sum, row) => sum + (row.reserved_usd ?? 0), 0)).toBeCloseTo(0.09);
     expect(JSON.stringify(writes)).not.toContain("private-query-fixture");
   });
 
@@ -104,7 +104,7 @@ describe("physical cost journal", () => {
   it("records one batch request with the content-unit estimate", async () => {
     const provider = vi.fn(async () => Response.json({ results: [] }));
     await costFetch("https://api.exa.ai/contents", { body: JSON.stringify({ urls: ["https://private.test/a", "https://private.test/b"] }) }, { db, fetch: provider });
-    expect(rows[0]).toMatchObject({ operation: "contents", request_count: 1, reserved_usd: 0.002, cost_basis: "unknown" });
+    expect(rows[0]).toMatchObject({ operation: "contents", request_count: 1, reserved_usd: 0.004, cost_basis: "rate_estimate" });
     expect(JSON.stringify(writes)).not.toContain("private.test");
   });
 

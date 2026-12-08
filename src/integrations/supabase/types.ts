@@ -364,6 +364,7 @@ export type Database = {
           model: string
           operation: string
           provider: string
+          rate_basis: string
           rate_version: string
           reservation_unit_usd: number | null
           verified: boolean
@@ -373,6 +374,7 @@ export type Database = {
           model?: string
           operation: string
           provider: string
+          rate_basis?: string
           rate_version: string
           reservation_unit_usd?: number | null
           verified?: boolean
@@ -381,6 +383,7 @@ export type Database = {
           model?: string
           operation?: string
           provider?: string
+          rate_basis?: string
           rate_version?: string
           reservation_unit_usd?: number | null
           verified?: boolean
@@ -1902,6 +1905,10 @@ export type Database = {
     Functions: {
       alerts_this_month: { Args: Record<PropertyKey, never>; Returns: number }
       check_cost_budget: { Args: { p_radar_id?: string }; Returns: Json }
+      cost_event_admission: {
+        Args: { p_event: Json; p_units?: number }
+        Returns: Json
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

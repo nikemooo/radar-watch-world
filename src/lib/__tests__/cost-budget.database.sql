@@ -23,8 +23,10 @@ BEGIN
  IF result->>'allowed' <> 'true' OR (result->>'committed_usd')::numeric <> 25 THEN RAISE EXCEPTION 'Exact 25 USD reservation failed'; END IF;
  result := public.check_cost_budget(NULL);
  IF result->>'allowed' <> 'false' OR result->>'reason' <> 'monthly_budget_exhausted' THEN RAISE EXCEPTION '100 percent stop failed'; END IF;
- result := public.reserve_cost_event(jsonb_build_object('attempt_id',gen_random_uuid(),'provider','yahoo','operation','market_quote','user_id','00000000-0000-0000-0000-000000000123'),1);
- IF result->>'allowed' <> 'false' THEN RAISE EXCEPTION 'Market/internal-user path bypassed budget stop'; END IF;
+ result := public.reserve_cost_event(jsonb_build_object('attempt_id',gen_random_uuid(),'provider','exa','operation','search','user_id','00000000-0000-0000-0000-000000000123'),1);
+ IF result->>'allowed' <> 'false' THEN RAISE EXCEPTION 'Paid market/internal-user path bypassed budget stop'; END IF;
+ result := public.reserve_cost_event(jsonb_build_object('attempt_id',gen_random_uuid(),'provider','yahoo','operation','market_quote'),1);
+ IF result->>'allowed' <> 'true' OR (result->>'reserved_usd')::numeric <> 0 THEN RAISE EXCEPTION 'Free Yahoo call blocked by spend ceiling'; END IF;
  IF (SELECT count(*) FROM public.cost_budget_warnings WHERE billing_month=date_trunc('month',now() AT TIME ZONE 'UTC')::date) <> 1 THEN RAISE EXCEPTION 'Monthly warning duplicated'; END IF;
  UPDATE public.cost_events SET billing_month=(date_trunc('month',now() AT TIME ZONE 'UTC')-interval '1 month')::date WHERE provider='fixture_budget_test';
  IF public.check_cost_budget(NULL)->>'allowed' <> 'false' THEN RAISE EXCEPTION 'Month rollover automatically cleared stop'; END IF;

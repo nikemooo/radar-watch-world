@@ -53,16 +53,13 @@ export function tokenUsage(payload: unknown) {
 }
 
 /** The URL/body are inspected transiently for fixed categories, never written. */
-function classify(input: RequestInfo | URL, init?: RequestInit) {
+export function classifyCostRequest(input: RequestInfo | URL, init?: RequestInit) {
   const url = new URL(input instanceof Request ? input.url : String(input));
   const host = url.hostname;
   let provider = "direct_http";
   let operation: CostInsert["operation"] = "page_read";
-  let estimated: number | null = 0;
   let basis: CostInsert["cost_basis"] = "no_direct_fee";
   let model: string | null = null;
-  let searchCount: number | null = null;
-  let rateVersion: string | null = null;
   let units = 1;
   let body: Record<string, unknown> = {};
   if (typeof init?.body === "string" && (host === "api.exa.ai" || host === "api.openai.com" || host === "ai.gateway.lovable.dev")) {
@@ -72,19 +69,21 @@ function classify(input: RequestInfo | URL, init?: RequestInit) {
     provider = "exa";
     operation = url.pathname === "/contents" ? "contents" : "search";
     units = operation === "contents" && Array.isArray(body["urls"]) ? body["urls"].length : 1;
-    estimated = operation === "contents" ? units * 0.001 : 0.005;
-    searchCount = operation === "search" ? 1 : null;
+    // Search includes fetched text. Charge another unit for each ten results.
+    if (operation === "search") {
+      const results = body["numResults"];
+      units = typeof results === "number" && Number.isSafeInteger(results) && results > 0
+        ? Math.ceil(results / 10) : 1;
+    }
     basis = "rate_estimate";
-    rateVersion = "legacy-exa-schablon-v1-unverified";
   } else if (host === "api.search.brave.com") {
-    provider = "brave"; operation = "search"; estimated = 0.003;
-    searchCount = 1; basis = "rate_estimate"; rateVersion = "legacy-brave-schablon-v1-unverified";
+    provider = "brave"; operation = "search"; basis = "rate_estimate";
   } else if (host === "html.duckduckgo.com") {
-    provider = "duckduckgo"; operation = "search"; searchCount = 1;
+    provider = "duckduckgo"; operation = "search";
   } else if (host === "ai.gateway.lovable.dev" || host === "api.openai.com") {
     provider = host === "api.openai.com" ? "openai" : "lovable_ai";
     operation = provider === "openai" ? "search" : "analysis";
-    estimated = null; basis = "unknown";
+    basis = "unknown";
     const candidate = body["model"];
     model = typeof candidate === "string" && /^[a-zA-Z0-9/._:-]{1,100}$/.test(candidate) ? candidate : null;
   } else {
@@ -95,7 +94,8 @@ function classify(input: RequestInfo | URL, init?: RequestInit) {
     const feed = feeds[host];
     if (feed) { provider = feed; operation = "market_quote"; }
   }
-  return { provider, operation, model, estimated_usd: estimated, cost_basis: basis, search_count: searchCount, rate_version: rateVersion, units };
+  // The database rate registry is the only authority for prices and their basis.
+  return { provider, operation, model, cost_basis: basis, units };
 }
 
 /** One durable event per physical fetch, including each retry/fallback attempt.
@@ -107,12 +107,14 @@ export async function costFetch(
   init?: RequestInit,
   dependencies?: { db: SupabaseClient<Database>; fetch: typeof fetch },
 ): Promise<Response> {
-  throwIfCostBlocked();
+  const metadata = classifyCostRequest(input, init);
+  if (context.getStore()?.journalFailed) throw new CostJournalError();
+  // Free calls may drain even after a paid denial; the sweep stays blocked.
+  if (metadata.cost_basis !== "no_direct_fee") throwIfCostBlocked();
   const db = dependencies?.db ?? (await import("@/integrations/supabase/client.server")).supabaseAdmin;
   const execute = dependencies?.fetch ?? fetch;
   const attemptId = crypto.randomUUID();
   const scope = context.getStore();
-  const metadata = classify(input, init);
   const event = {
     provider: metadata.provider, operation: metadata.operation, model: metadata.model, attempt_id: attemptId,
     user_id: scope?.userId ?? null, radar_id: scope?.radarId ?? null, run_id: scope?.runId ?? null,

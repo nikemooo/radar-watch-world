@@ -13,7 +13,7 @@
 - [x] Publicerat steg 3 som 55be2e5 enligt godkännande; publicerad driftvy verifierad som Lucas och verklig ordinarie tick registrerad 23:34:01 UTC utan extrasvep.
 - [x] Steg 4.1: cost_events skapad med operatörsläsning/server-skrivning; fysisk anropsloggning i båda motorerna och AI-token. 345 tester gröna, schema/åtkomst verifierade, build OK. Anropsprov använder simulerade leverantörssvar; ingen verklig svepstart eller publicering.
 - [x] Steg 4.2: ändringsbar 25 USD-budget, atomiska reservationer, beständig 70 % varning/100 % stopp, båda motorer/testkonto och partial utan framflyttad lyckad kontroll. 353 tester samt återställda databasprov vid 17,50/25 USD godkända; build OK. Ingen publicering eller svepstart.
-- [ ] Före betald drift: verifierade kostnadsövre gränser saknas för de sex prisraderna; betalanrop nekas tills underlaget finns, aldrig schablon som nollkostnad.
+- [x] Steg 4.2 uppföljning: skrivskyddad torrkörning av samma beslut som reservationerna, konservativa rate_estimate för AI/Exa och avgiftsfria anrop utan upplåst svep. Guld/Bitcoin: 0,22 USD vardera, 13,20 USD för båda dagligen i 30 dagar. 360 tester gröna och återställda databasprov vid 17,50/25 USD; ingen publicering eller svepstart. Brave saknar godkänt pris; OpenAI fortfarande avstängd. Uppskattningar är inte verifierade fakturatak.
 - [ ] Steg 4.3: förbrukning och varning i driftvyn. Inväntar användarens godkännande efter delsteg 2-rapport.
 
 Marknadsreaktioner, dubbletter och iOS-push är uttryckligen utanför rundan.

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { costFetch } from "../costs/journal.server";
+import { costFetch, classifyCostRequest, withCostContext, throwIfCostBlocked } from "../costs/journal.server";
 import { CostBudgetError } from "../costs/budget-errors";
 import { guardCostSweep } from "../costs/sweep-budget.server";
 import { beginRun } from "../monitoring/engine.server";
@@ -17,7 +17,12 @@ const databaseFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit)
   const body = await request.json() as Record<string, unknown>;
   writes.push({ table, body });
   if (reservationError && table === "reserve_cost_event") return Response.json({ message: "fixture failure", code: "42501" }, { status: 403 });
-  if (table === "reserve_cost_event" || table === "check_cost_budget") return Response.json({ allowed, reason });
+  if (table === "reserve_cost_event") {
+    const event = body["p_event"] as Record<string, unknown>;
+    const free = ["direct_http", "yahoo", "stooq", "frankfurter", "coingecko", "binance", "duckduckgo"].includes(String(event["provider"]));
+    return Response.json({ allowed: free || allowed, reason: free ? null : reason });
+  }
+  if (table === "check_cost_budget") return Response.json({ allowed, reason });
   return new Response(null, { status: 204 });
 });
 const db = createClient<Database>("https://database.test", "fixture", {
@@ -43,10 +48,10 @@ describe("budget admission on real code paths", () => {
     await expect(beginRun(db, radar)).rejects.toBeInstanceOf(CostBudgetError);
     expect(writes.map((row) => row.table)).toEqual(["check_cost_budget"]);
   });
-  it("includes the internal test account and market data; no request is sent after denial", async () => {
+  it("includes the internal test account and paid market analysis; no request is sent after denial", async () => {
     const provider = vi.fn(async () => new Response("ok"));
     const result = await guardCostSweep(db, radar, { runId: "run-fixture" }, async () => {
-      try { await costFetch("https://query1.finance.yahoo.com/v8/finance/chart/EURUSD=X", {}, { db, fetch: provider }); } catch { /* existing helper swallows failure */ }
+      try { await costFetch("https://ai.gateway.lovable.dev/v1/chat/completions", {}, { db, fetch: provider }); } catch { /* existing helper swallows failure */ }
       return { status: "ok", runType: "incremental", itemsFound: 0, newItems: 0, alertsCreated: 0, provider: null };
     });
     expect(result.status).toBe("partial");
@@ -76,5 +81,27 @@ describe("budget admission on real code paths", () => {
     expect(await response.json()).toEqual({ value: 1.08 });
     expect(writes.filter((row) => row.table === "reserve_cost_event")).toHaveLength(1);
     expect(writes.find((row) => row.table === "cost_events")?.body["status"]).toBe("succeeded");
+  });
+  it.each([
+    "https://query1.finance.yahoo.com/v8/finance/chart/GC=F",
+    "https://api.frankfurter.dev/v1/latest",
+    "https://api.coingecko.com/api/v3/simple/price",
+    "https://api.binance.com/api/v3/ticker/price",
+    "https://stooq.com/q/l/",
+    "https://example.org/article",
+  ])("allows a free request despite a paid hold, without clearing the sweep hold: %s", async (url) => {
+    const provider = vi.fn(async () => new Response("fixture"));
+    await withCostContext({ userId: "internal-test", radarId: "radar-fixture", runId: "run-fixture", blockedReason: "monthly_budget_exhausted" }, async () => {
+      await costFetch(url, {}, { db, fetch: provider });
+      expect(throwIfCostBlocked).toThrow(CostBudgetError);
+    });
+    expect(provider).toHaveBeenCalledTimes(1);
+    expect(writes.some((row) => row.table === "radars")).toBe(false);
+  });
+  it("prices Exa search in ten-result units and contents by URL, without retaining input text", () => {
+    expect(classifyCostRequest("https://api.exa.ai/search", { body: JSON.stringify({ numResults: 8, query: "fixture-private" }) }).units).toBe(1);
+    expect(classifyCostRequest("https://api.exa.ai/search", { body: JSON.stringify({ numResults: 20 }) }).units).toBe(2);
+    expect(classifyCostRequest("https://api.exa.ai/contents", { body: JSON.stringify({ urls: ["https://example.org/a", "https://example.org/b"] }) }).units).toBe(2);
+    expect(JSON.stringify(classifyCostRequest("https://api.exa.ai/search", { body: JSON.stringify({ query: "fixture-private" }) }))).not.toContain("fixture-private");
   });
 });
