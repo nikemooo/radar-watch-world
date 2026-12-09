@@ -149,6 +149,39 @@ describe("partial market analysis regression", () => {
       (change?.["memory"] as Record<string, unknown> | undefined)?.["market_events_swept_at"],
     ).toBe("2026-12-06T00:00:00Z");
   });
+  it("first sweep with failed news analysis still completes the price baseline", async () => {
+    // Regression: baseline_completed used to require news analysis to succeed, so a
+    // new radar stayed in "first sweep" (which never alerts) while AI credits were out.
+    const fresh = { ...radar, baseline_completed: false, memory: {} } as typeof radar;
+    const result = await runMarketCycle(db, fresh, { minCheckIntervalMinutes: 1440 });
+    expect(result.status).toBe("partial");
+    const change = updates.find((row) => row.table === "radars" && "last_run_at" in row.body)?.body;
+    expect(change?.["baseline_completed"]).toBe(true);
+    expect(change).not.toHaveProperty("last_successful_sweep_at");
+    const memory = change?.["memory"] as Record<string, unknown>;
+    expect(memory["market_events_baseline_pending"]).toBe(true);
+    expect(memory["market_events_swept_at"]).toBeUndefined();
+  });
+  it("keeps the news baseline pending until one news analysis succeeds", async () => {
+    const pending = {
+      ...radar,
+      memory: {
+        market_events_swept_at: "2026-12-06T00:00:00Z",
+        market_events_baseline_pending: true,
+      },
+    } as typeof radar;
+    await runMarketCycle(db, pending, { minCheckIntervalMinutes: 1440 });
+    const change = updates.find((row) => row.table === "radars" && "last_run_at" in row.body)?.body;
+    expect(
+      (change?.["memory"] as Record<string, unknown>)["market_events_baseline_pending"],
+    ).toBe(true);
+  });
+  it("market data failure leaves the baseline incomplete", async () => {
+    consensus.mockReturnValue(null);
+    const fresh = { ...radar, baseline_completed: false, memory: {} } as typeof radar;
+    await runMarketCycle(db, fresh, { minCheckIntervalMinutes: 1440 });
+    expect(updates.some((row) => row.body["baseline_completed"] === true)).toBe(false);
+  });
   it("market data failure is partial rather than completed", async () => {
     consensus.mockReturnValue(null);
     expect((await runMarketCycle(db, radar, { minCheckIntervalMinutes: 1440 })).status).toBe(
