@@ -232,6 +232,11 @@ async function runMarketCycleScoped(
     await phase("evaluating_rules");
     const memory = { ...((radar.memory ?? {}) as Record<string, unknown>) };
     const priorState = (memory["market_rules"] ?? {}) as MarketRuleStateMap;
+    // The price baseline (rule edge state) and the news baseline are separate. If
+    // the first sweep collected prices but news analysis failed, the radar is still
+    // marked set up (so price rules can alert), while old headlines stay quiet until
+    // one news analysis succeeds.
+    const eventBaseline = isBaseline || memory["market_events_baseline_pending"] === true;
     const evaluation = evaluateMarketRules(spec.rules, {
       current: consensus.value,
       baselineValue,
@@ -374,7 +379,7 @@ async function runMarketCycleScoped(
           const previous = event.updateOf ? knownById.get(event.updateOf.id) : storyMatch;
           const decision = alertDecision({
             importance: event.importance,
-            isBaseline,
+            isBaseline: eventBaseline,
             isNewEvent: !previous,
             isMaterialUpdate: event.materialUpdate,
             lastAlertedAt: previous?.last_alerted_at ?? null,
@@ -550,7 +555,10 @@ async function runMarketCycleScoped(
             { onConflict: "radar_id,event_key", ignoreDuplicates: false },
           );
         }
-        if (!eventFailure) memory["market_events_swept_at"] = nowIso;
+        if (!eventFailure) {
+          memory["market_events_swept_at"] = nowIso;
+          memory["market_events_baseline_pending"] = false;
+        }
       } catch (err) {
         if (err instanceof SweepPaused) throw err;
         // Event discovery is additive: a failure must never fail the numeric sweep.
@@ -558,6 +566,10 @@ async function runMarketCycleScoped(
         eventFailure = analysisFailureCode(err);
       }
     }
+
+    // A failed news analysis on the first sweep must not leave the radar stuck in
+    // "first sweep" forever, but the news history is still unestablished.
+    if (isBaseline && eventFailure) memory["market_events_baseline_pending"] = true;
 
     // 6. Persist + schedule.
     await phase("persisting_results");
@@ -595,7 +607,7 @@ async function runMarketCycleScoped(
         next_run_at: nextRunAt,
         ...(!eventFailure ? { last_successful_sweep_at: finishedAt } : {}),
         memory: marketMemory as never,
-        ...(isBaseline && !eventFailure
+        ...(isBaseline
           ? {
               baseline_completed: true,
               baseline_completed_at: finishedAt,
