@@ -108,14 +108,14 @@ describe("push outbox", () => {
       send: async (_c, token) => (token === "T3" ? { ok: false, permanent: true, reason: "BadDeviceToken" } : { ok: true }),
     });
     expect(summary).toMatchObject({ sent: 1, skipped: 2, failed: 1, retrying: 0 });
-    expect(Object.fromEntries(tables.push_outbox.map((r) => [r.id, r.status]))).toEqual({
+    expect(Object.fromEntries(tables.push_outbox.map((r) => [r["id"], r["status"]]))).toEqual({
       o1: "sent", o2: "skipped", o3: "skipped", o4: "failed",
     });
-    expect(tables.push_devices.find((d) => d.id === "d3")?.enabled).toBe(false);
+    expect(tables.push_devices.find((d) => d["id"] === "d3")?.["enabled"]).toBe(false);
   });
   it("does nothing when APNs is not configured", async () => {
     const tables = { push_outbox: [pending("o1", "u1", "2026-12-09T21:50:00Z")], alerts: [], push_devices: [] };
     expect(await processPushOutbox(fakeDb(tables), { config: null })).toMatchObject({ configured: false, considered: 0 });
-    expect(tables.push_outbox[0]!.status).toBe("pending");
+    expect(tables.push_outbox[0]!["status"]).toBe("pending");
   });
 });
