@@ -3,9 +3,35 @@ import type { Database } from '@/integrations/supabase/types';
 import { getEntitlements, effectiveRunLimits } from '../billing/entitlements.server';
 import { computeNextRunAt } from './schedule';
 import { effectiveDueAt, needsDriftWarning, schedulerEarliestAt } from './operational-status';
+import { budgetUsage, committedCost } from '../costs/usage';
 
 type Db = SupabaseClient<Database>;
 function check(error: unknown): void { if (error) throw new Error('Operational status database unavailable'); }
+
+/** Read-only budget snapshot; never reserves spend, clears holds or starts work. */
+export async function readCostUsage(db: Db, now = Date.now()) {
+  const month = `${new Date(now).toISOString().slice(0, 7)}-01`;
+  const [settings, warning, recent] = await Promise.all([
+    db.from('cost_budget_settings').select('monthly_budget_usd,warning_percent,stop_latched_at').eq('key','MONTHLY_BUDGET_USD').single(),
+    db.from('cost_budget_warnings').select('billing_month,committed_usd,budget_usd').eq('billing_month',month).maybeSingle(),
+    db.from('cost_events').select('id,provider,operation,model,status,cost_basis,reserved_usd,estimated_usd,actual_usd,input_tokens,output_tokens,cached_input_tokens,started_at,billing_month').order('started_at',{ascending:false}).order('id',{ascending:false}).limit(20),
+  ]);
+  for (const result of [settings,warning,recent]) check(result.error);
+  if (!settings.data) throw new Error('Cost budget settings unavailable');
+  let committedUsd = 0;
+  let unpricedCount = 0;
+  for (let offset = 0; ; offset += 500) {
+    const page = await db.from('cost_events').select('actual_usd,estimated_usd,reserved_usd,cost_basis').eq('billing_month',month).neq('status','cancelled').order('id').range(offset,offset+499);
+    check(page.error);
+    for (const row of page.data ?? []) {
+      committedUsd += committedCost(row);
+      if (row.cost_basis === 'unknown' && Number(row.reserved_usd) === 0 && row.actual_usd === null) unpricedCount++;
+    }
+    if ((page.data?.length ?? 0) < 500) break;
+  }
+  return { month, ...budgetUsage(committedUsd,Number(settings.data.monthly_budget_usd),settings.data.warning_percent,settings.data.stop_latched_at,warning.data !== null),
+    unpricedCount, warning: warning.data, recent: (recent.data ?? []).map(row=>({...row,committedUsd:committedCost(row)})) };
+}
 
 /** Read-only: never calls recovery, starts runs, or changes scheduling. */
 export async function readOperationalStatus(db: Db, now = Date.now()) {

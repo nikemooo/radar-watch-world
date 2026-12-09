@@ -18,7 +18,7 @@ export const Route = createFileRoute("/_authenticated/admin_/monitoring")({
       { property: "og:title", content: "Driftstatus — RADAR" },
       {
         property: "og:description",
-        content: "Senaste lyckade kontroll, försenade radars och driftvarningar.",
+        content: "Senaste lyckade kontroll, driftvarningar och månadens kostnader mot budgeten.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -61,6 +61,28 @@ function MonitoringOperations() {
       )}
       {data && (
         <>
+          <section className="space-y-4 border-y border-border py-6" aria-labelledby="monthly-costs">
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+              <h2 id="monthly-costs" className="font-semibold">{t("ops.costs")} · {data.costs.month.slice(0,7)} (UTC)</h2>
+              <p role={data.costs.state === "normal" ? "status" : "alert"} className={data.costs.state === "normal" ? "text-muted-foreground" : "text-critical"}>{t(`ops.cost.${data.costs.state}`)}</p>
+            </div>
+            <dl className="grid gap-4 sm:grid-cols-3">
+              <div><dt className="mono-label">{t("ops.costUsage")}</dt><dd className="mt-2 font-mono text-xl">{data.costs.committedUsd.toFixed(2)} USD · {data.costs.percent.toFixed(1)} %</dd></div>
+              <div><dt className="mono-label">{t("ops.costBudget")}</dt><dd className="mt-2 font-mono text-xl">{data.costs.budgetUsd.toFixed(2)} USD</dd></div>
+              <div><dt className="mono-label">{t("ops.costThreshold")}</dt><dd className="mt-2 font-mono text-xl">{data.costs.warningUsd.toFixed(2)} USD</dd></div>
+            </dl>
+            <progress className="h-2 w-full accent-primary" max={100} value={Math.min(100,data.costs.percent)} aria-label={t("ops.costUsage")} />
+            <p className="text-sm text-muted-foreground">{t("ops.costEstimate")}</p>
+            {data.costs.unpricedCount > 0 && <p role="alert" className="text-sm text-critical">{t("ops.costUnpriced",{count:data.costs.unpricedCount})}</p>}
+            {data.costs.stopLatchedAt && <p className="text-sm text-muted-foreground">{new Date(data.costs.stopLatchedAt).toLocaleString()}</p>}
+            <h3 className="font-semibold">{t("ops.costRecent")}</h3>
+            {data.costs.recent.length === 0 ? <p className="text-sm text-muted-foreground">{t("ops.costEmpty")}</p> : <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-border"><tr><th className="py-2 pr-4">{t("ops.costTime")}</th><th className="pr-4">{t("ops.costProvider")}</th><th className="pr-4">{t("ops.state")}</th><th className="pr-4">{t("ops.costBasis")}</th><th className="pr-4">{t("ops.costAmount")}</th><th>{t("ops.costTokens")}</th></tr></thead>
+                <tbody>{data.costs.recent.map(row=><tr key={row.id} className="border-b border-border"><td className="whitespace-nowrap py-3 pr-4">{new Date(row.started_at).toLocaleString()}</td><td className="py-3 pr-4">{row.provider} · {row.operation}<span className="block text-xs text-muted-foreground">{row.model}</span></td><td className="pr-4">{row.status}</td><td className="pr-4">{row.cost_basis}</td><td className="pr-4 font-mono">{row.committedUsd.toFixed(4)}</td><td className="whitespace-nowrap font-mono">{row.input_tokens ?? "—"} / {row.output_tokens ?? "—"} / {row.cached_input_tokens ?? "—"}</td></tr>)}</tbody>
+              </table>
+            </div>}
+          </section>
           {data.warnings.length > 0 && (
             <section
               role="alert"

@@ -23,8 +23,8 @@ export const getMonitoringOperations = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     if (!(await operatorAccess(context.supabase, context.userId))) throw new Error("Forbidden");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { readOperationalStatus, refreshDriftWarnings } = await import("./operations.server");
-    const snapshot = await readOperationalStatus(supabaseAdmin);
+    const { readOperationalStatus, refreshDriftWarnings, readCostUsage } = await import("./operations.server");
+    const [snapshot, costs] = await Promise.all([readOperationalStatus(supabaseAdmin),readCostUsage(supabaseAdmin)]);
     const warnings = await refreshDriftWarnings(supabaseAdmin, snapshot);
-    return { ...snapshot, warnings };
+    return { ...snapshot, warnings, costs };
   });
