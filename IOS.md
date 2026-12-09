@@ -27,9 +27,10 @@ native plugins and verifies that `CapacitorApp`, `CapacitorBrowser`, and the
 For the Google sign-in fix, the successful output must include:
 
 ```text
-Found 2 Capacitor plugins for ios:
+Found 3 Capacitor plugins for ios:
 @capacitor/app
 @capacitor/browser
+@capacitor/push-notifications
 iOS Google sign-in check passed
 ```
 
@@ -55,3 +56,24 @@ run on a device or simulator.
 - Age rating, category (Finance or Productivity)
 - Account deletion inside the app (Apple requirement for accounts)
 - A demo account for App Review (email + password)
+
+## Push notifications (Build 4 and later)
+
+Server side is already live (APNs secrets, `push_devices`, `push_outbox`). On the Mac:
+
+```bash
+git pull
+npm install
+npm install @capacitor/push-notifications@^8
+npm run ios:sync
+npx cap open ios
+```
+
+In Xcode: `App` target → Signing & Capabilities → **+ Capability** → **Push Notifications**
+(this creates `App.entitlements` with `aps-environment`). Commit the resulting changes
+(`ios/App/App/App.entitlements`, `project.pbxproj`, `Package.swift`) so they are not lost.
+The `AppDelegate` already forwards Apple's device token to the plugin.
+
+Then archive and upload a new TestFlight build. Open the app → Settings → **Turn on push
+notifications**. TestFlight and App Store builds use the production APNs environment; Xcode
+builds use sandbox (the server detects and corrects this automatically).
