@@ -267,7 +267,20 @@ export interface EventCorrelation {
   hoursBetween: number | null;
   /** True only when both sides exist; otherwise the UI must say "no data yet". */
   observed: boolean;
+  /**
+   * Why no move is reported even though observations exist. Set when the nearest
+   * observations are too far from the event to say anything about it.
+   */
+  unobservedReason?: "outside_event_window";
 }
+
+/**
+ * How far from the event an observation may be and still count as "around" it.
+ * The radar's own series is sparse (one value per sweep, daily on Free), so
+ * 36 h on each side keeps normal coverage while rejecting windows that span
+ * weeks or months — those measure something other than the event.
+ */
+export const MAX_OBSERVATION_GAP_HOURS = 36;
 
 const EMPTY_CORRELATION: EventCorrelation = {
   before: null,
@@ -312,6 +325,13 @@ export function correlateEvent(
       after: after?.v ?? null,
       afterAt: after?.t ?? null,
     };
+  }
+  // Both observations must sit close to the event. Otherwise the "move" is the
+  // change over an unrelated stretch of time, and different events would share
+  // one identical before/after pair.
+  const maxGapMs = MAX_OBSERVATION_GAP_HOURS * 36e5;
+  if (at - Date.parse(before.t) > maxGapMs || Date.parse(after.t) - at > maxGapMs) {
+    return { ...EMPTY_CORRELATION, unobservedReason: "outside_event_window" };
   }
   const changePct = before.v === 0 ? null : ((after.v - before.v) / before.v) * 100;
   return {
