@@ -1453,6 +1453,85 @@ export type Database = {
           },
         ]
       }
+      push_devices: {
+        Row: {
+          created_at: string
+          enabled: boolean
+          environment: string
+          id: string
+          invalidated_at: string | null
+          last_seen_at: string
+          platform: string
+          token: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          enabled?: boolean
+          environment: string
+          id?: string
+          invalidated_at?: string | null
+          last_seen_at?: string
+          platform?: string
+          token: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          enabled?: boolean
+          environment?: string
+          id?: string
+          invalidated_at?: string | null
+          last_seen_at?: string
+          platform?: string
+          token?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      push_outbox: {
+        Row: {
+          alert_id: string
+          attempts: number
+          created_at: string
+          id: string
+          last_error: string | null
+          sent_at: string | null
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          alert_id: string
+          attempts?: number
+          created_at?: string
+          id?: string
+          last_error?: string | null
+          sent_at?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          alert_id?: string
+          attempts?: number
+          created_at?: string
+          id?: string
+          last_error?: string | null
+          sent_at?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_outbox_alert_id_fkey"
+            columns: ["alert_id"]
+            isOneToOne: true
+            referencedRelation: "alerts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       radars: {
         Row: {
           active_run_id: string | null
@@ -1915,6 +1994,10 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      register_push_device: {
+        Args: { p_environment: string; p_token: string }
+        Returns: undefined
       }
       reserve_cost_event: {
         Args: { p_event: Json; p_units?: number }
