@@ -85,12 +85,26 @@ export async function processPushOutbox(
     let delivered = 0;
     let lastReason = "";
     for (const device of devices) {
-      const result = await send(config, device.token, device.environment as ApnsEnvironment, {
+      const message = {
         title: alert.title,
         body: alert.summary,
         threadId: alert.radar_id ?? undefined,
         data: { alertId: alert.id, ...(alert.radar_id ? { radarId: alert.radar_id } : {}) },
-      });
+      };
+      let environment = device.environment as ApnsEnvironment;
+      let result = await send(config, device.token, environment, message);
+      // The app cannot tell Xcode builds (sandbox) from TestFlight/App Store
+      // (production). A token rejected as bad in one environment is retried in
+      // the other, and the device is corrected if that works.
+      if (!result.ok && result.permanent && result.reason === "BadDeviceToken") {
+        const other: ApnsEnvironment = environment === "production" ? "sandbox" : "production";
+        const retry = await send(config, device.token, other, message);
+        if (retry.ok) {
+          result = retry;
+          environment = other;
+          await db.from("push_devices").update({ environment }).eq("id", device.id);
+        }
+      }
       if (result.ok) {
         delivered++;
       } else {
