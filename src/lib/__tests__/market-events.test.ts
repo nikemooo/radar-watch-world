@@ -6,6 +6,8 @@ import {
   calibrateInterpretationConfidence,
   classifyEventType,
   clusterDocuments,
+  correlateEvent,
+  MAX_OBSERVATION_GAP_HOURS,
   computeImportance,
   containsCausalClaim,
   eventSimilarity,
@@ -251,5 +253,78 @@ describe("story grouping", () => {
     const a = { title: "Oil surges on US-Iran fighting", entities: ["Iran", "USA", "Brent"] };
     const b = { title: "US crude oil stockpiles see modest weekly build", entities: ["EIA", "inventories"] };
     expect(sameStory(a, b)).toBe(false);
+  });
+});
+
+describe("event/price correlation window", () => {
+  const hours = (h: number) => new Date(Date.parse(day) + h * 36e5).toISOString();
+
+  it("measures the move when both observations are close to the event", () => {
+    const c = correlateEvent(day, [
+      { t: hours(-6), v: 100 },
+      { t: hours(10), v: 103 },
+    ]);
+    expect(c.observed).toBe(true);
+    expect(c.changePct).toBeCloseTo(3, 5);
+    expect(c.hoursBetween).toBe(16);
+    expect(c.unobservedReason).toBeUndefined();
+  });
+
+  it("accepts a daily series straddling the event", () => {
+    const c = correlateEvent(day, [
+      { t: hours(-20), v: 50 },
+      { t: hours(4), v: 51 },
+    ]);
+    expect(c.observed).toBe(true);
+  });
+
+  it("refuses a window spanning weeks, instead of reporting an unrelated move", () => {
+    // The real failure: 229.28 on 9 Oct vs 138.81 on 4 Dec gave −39.46 % for
+    // events that happened on different days in between.
+    const c = correlateEvent("2026-11-17T15:00:00.000Z", [
+      { t: "2026-10-09T20:00:00.000Z", v: 229.28 },
+      { t: "2026-12-04T21:00:01.000Z", v: 138.81 },
+    ]);
+    expect(c.observed).toBe(false);
+    expect(c.changePct).toBeNull();
+    expect(c.before).toBeNull();
+    expect(c.after).toBeNull();
+    expect(c.unobservedReason).toBe("outside_event_window");
+  });
+
+  it("does not hand two different events the same before/after pair", () => {
+    const series = [
+      { t: "2026-10-09T20:00:00.000Z", v: 229.28 },
+      { t: "2026-12-04T21:00:01.000Z", v: 138.81 },
+    ];
+    for (const when of ["2026-11-17T15:00:00.000Z", "2026-12-03T15:00:00.000Z"]) {
+      expect(correlateEvent(when, series).changePct).toBeNull();
+    }
+  });
+
+  it("rejects when only one side is out of window", () => {
+    const farBefore = correlateEvent(day, [
+      { t: hours(-(MAX_OBSERVATION_GAP_HOURS + 1)), v: 100 },
+      { t: hours(2), v: 101 },
+    ]);
+    const farAfter = correlateEvent(day, [
+      { t: hours(-2), v: 100 },
+      { t: hours(MAX_OBSERVATION_GAP_HOURS + 1), v: 101 },
+    ]);
+    expect(farBefore.observed).toBe(false);
+    expect(farAfter.observed).toBe(false);
+  });
+
+  it("keeps the exact boundary inside the window", () => {
+    const c = correlateEvent(day, [
+      { t: hours(-MAX_OBSERVATION_GAP_HOURS), v: 100 },
+      { t: hours(MAX_OBSERVATION_GAP_HOURS), v: 102 },
+    ]);
+    expect(c.observed).toBe(true);
+  });
+
+  it("still reports no data without a publish date or without both sides", () => {
+    expect(correlateEvent(null, [{ t: day, v: 1 }]).observed).toBe(false);
+    expect(correlateEvent(day, [{ t: hours(-1), v: 1 }]).observed).toBe(false);
   });
 });
