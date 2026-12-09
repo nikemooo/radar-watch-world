@@ -17,6 +17,6 @@
 - [x] Steg 4.3: månadens förbrukning, budget, varningsstatus och senaste 20 kostnadsrader i driftvyn; verifierat som Lucas i förhandsvisningen på bred/smal skärm, 0 USD av 25 USD, inga kostnadsrader ännu. Ingen publicering eller svepstart.
 - [x] PR #1 synkad från GitHub efter användarens merge på main (a4adf1b), utan omskriven historik. Hela testsviten efter synk: 372 tester/28 filer gröna, inklusive samtliga sju nya tester i market-events.test.ts (29 totalt i filen).
 - [x] Läs antalet händelser med hoursBetween > 72 utan ändringar: 46 rader.
-- [ ] Efter separat godkännande: publicera, rensa enbart för långa härledda korrelationer en gång och verifiera NVDA 17 november/3 december på publicerad adress. Blockerat av godkännande.
+- [x] Publicerat godkänd version 44cd3e4 den 9 december 21:53:11 UTC; säkerhetskopierat 46 rader (id/correlation/market_change_pct) till CSV före rensning. Rensning 0009 genomförd i en verifierad transaktion: 46 före, 0 efter; händelser/källor/intradagsreaktioner oförändrade (befintlig updated_at-trigger uppdaterar ändringstid). Första kontrolltransaktionen återställdes helt på grund av denna trigger. Fyra NVDA-händelser 17 november/3 december verifierade inloggat på publicerad adress utan -39,46 %. Tick utan hemlighet ger 401; inga manuella svep. Nästa ordinarie Guld/Bitcoin 10 december 17:15:19/17:16:02 UTC enligt läst schema.
 
 Utöver den godkända PR:ens korrelationsfönster är marknadsreaktioner, dubbletter och iOS-push utanför rundan.
