@@ -113,6 +113,28 @@ describe("push outbox", () => {
     });
     expect(tables.push_devices.find((d) => d["id"] === "d3")?.["enabled"]).toBe(false);
   });
+  it("retries a rejected token in the other environment and corrects the device", async () => {
+    const tables = {
+      push_outbox: [pending("o1", "u1", "2026-12-09T21:50:00Z")],
+      alerts: [{ id: "a1", title: "Gold up", summary: "Gold crossed 4000", radar_id: "r1" }],
+      push_devices: [
+        { id: "d1", user_id: "u1", token: "T1", environment: "production", enabled: true, invalidated_at: null },
+      ],
+    };
+    const calls: string[] = [];
+    const summary = await processPushOutbox(fakeDb(tables), {
+      nowMs: now,
+      config,
+      send: async (_c, _t, environment) => {
+        calls.push(environment);
+        return environment === "production" ? { ok: false, permanent: true, reason: "BadDeviceToken" } : { ok: true };
+      },
+    });
+    expect(calls).toEqual(["production", "sandbox"]);
+    expect(summary).toMatchObject({ sent: 1, failed: 0 });
+    expect(tables.push_devices[0]!["environment"]).toBe("sandbox");
+    expect(tables.push_devices[0]!["enabled"]).toBe(true);
+  });
   it("does nothing when APNs is not configured", async () => {
     const tables = { push_outbox: [pending("o1", "u1", "2026-12-09T21:50:00Z")], alerts: [], push_devices: [] };
     expect(await processPushOutbox(fakeDb(tables), { config: null })).toMatchObject({ configured: false, considered: 0 });

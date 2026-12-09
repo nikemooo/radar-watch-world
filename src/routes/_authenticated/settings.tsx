@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PushSettings } from "@/components/push-settings";
 import { LOCALE_NAMES, useI18n, useT, type Locale } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/settings")({
@@ -122,6 +123,8 @@ function Settings() {
           />
         </div>
       </section>
+
+      <PushSettings />
 
       <section className="panel space-y-3 p-5">
         <h2 className="text-lg font-medium">{t("settings.language")}</h2>

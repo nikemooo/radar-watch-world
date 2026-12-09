@@ -20,6 +20,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 import { useT, type TranslationKey } from "@/lib/i18n";
 import { useServerFn } from "@tanstack/react-start";
+import { PushRegistrar } from "@/components/push-registrar";
 import { getMonitoringAccess } from "@/lib/monitoring/operations.functions";
 
 interface NavItem {
@@ -183,6 +184,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Button>
         </div>
       </header>
+
+      <PushRegistrar />
 
       <div className="hidden lg:fixed lg:right-4 lg:top-3 lg:z-30 lg:block">
         <ThemeToggle />
