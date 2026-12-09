@@ -44,8 +44,22 @@ async function handleTick(request: Request): Promise<Response> {
   const snapshot = await readOperationalStatus(supabaseAdmin);
   const warnings = await refreshDriftWarnings(supabaseAdmin, snapshot);
 
+  // Push delivery is best effort and must never make the scheduler look unhealthy.
+  let push: { configured: boolean; sent: number; failed: number } | { error: true } = { configured: false, sent: 0, failed: 0 };
+  try {
+    const { processPushOutbox } = await import("@/lib/push/outbox.server");
+    // Separate client: push problems must not be counted as scheduler database failures.
+    const { supabaseAdmin: pushDb } = await import("@/integrations/supabase/client.server");
+    const delivered = await processPushOutbox(pushDb);
+    push = { configured: delivered.configured, sent: delivered.sent, failed: delivered.failed };
+  } catch {
+    push = { error: true };
+    console.error(JSON.stringify({ event: "push_outbox_failed" }));
+  }
+
   return Response.json({
     at: new Date().toISOString(),
+    push,
     resumed: resumed.length,
     reaped: reaped.length,
     started: started.length,
