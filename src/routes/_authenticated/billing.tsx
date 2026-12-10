@@ -1,3 +1,4 @@
+import { useIsNativeApp } from "@/hooks/use-native-app";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -32,8 +33,23 @@ export const Route = createFileRoute("/_authenticated/billing")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: Billing,
+  component: BillingGate,
 });
+
+function BillingGate() {
+  const isNativeApp = useIsNativeApp();
+  if (isNativeApp) {
+    return (
+      <div className="mx-auto max-w-md py-16 text-center">
+        <h1 className="text-xl font-semibold">Account</h1>
+        <p className="mt-3 text-sm text-muted-foreground">
+          Manage your Radar account on our website.
+        </p>
+      </div>
+    );
+  }
+  return <Billing />;
+}
 
 function Billing() {
   const queryClient = useQueryClient();

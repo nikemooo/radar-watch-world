@@ -1,3 +1,4 @@
+import { useIsNativeApp } from "@/hooks/use-native-app";
 import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, Bell, Brain, LineChart, Radar as RadarIcon, Sparkles } from "lucide-react";
@@ -65,6 +66,7 @@ const examples = [
 
 function Landing() {
   const navigate = useNavigate();
+  const isNativeApp = useIsNativeApp();
   const [request, setRequest] = useState("");
 
   return (
@@ -72,9 +74,11 @@ function Landing() {
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-5">
         <Wordmark />
         <nav className="flex items-center gap-2">
-          <Button asChild variant="ghost" size="sm">
-            <Link to="/pricing">Pricing</Link>
-          </Button>
+          {!isNativeApp && (
+            <Button asChild variant="ghost" size="sm">
+              <Link to="/pricing">Pricing</Link>
+            </Button>
+          )}
           <Button asChild size="sm">
             <Link to="/auth">Sign in</Link>
           </Button>
