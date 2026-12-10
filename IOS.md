@@ -77,3 +77,10 @@ The `AppDelegate` already forwards Apple's device token to the plugin.
 Then archive and upload a new TestFlight build. Open the app → Settings → **Turn on push
 notifications**. TestFlight and App Store builds use the production APNs environment; Xcode
 builds use sandbox (the server detects and corrects this automatically).
+
+## Export compliance
+
+`Info.plist` declares `ITSAppUsesNonExemptEncryption = false`: Radar only uses HTTPS and the
+encryption built into iOS (no own or non-standard cryptography). With this key, TestFlight and
+App Store builds skip the "Missing Compliance" / France documentation questions. Remove or
+change the key if the app ever adds its own encryption.
