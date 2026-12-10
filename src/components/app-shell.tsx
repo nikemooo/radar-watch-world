@@ -1,3 +1,4 @@
+import { useIsNativeApp } from "@/hooks/use-native-app";
 import { Link, useNavigate, useRouterState, type LinkProps } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -84,6 +85,7 @@ export function useUnreadAlerts() {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const isNativeApp = useIsNativeApp();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -101,12 +103,14 @@ export function AppShell({ children }: { children: ReactNode }) {
     return <div className="min-h-screen bg-background">{children}</div>;
   }
 
+  // The store build has no purchase flow: hide Billing inside the app.
+  const visiblePrimaryNav = isNativeApp ? primaryNav.filter((i) => i.to !== "/billing") : primaryNav;
   const baseNav = isAdmin
     ? [
-        ...primaryNav,
+        ...visiblePrimaryNav,
         { to: "/admin", label: "nav.admin" as TranslationKey, icon: Shield } satisfies NavItem,
       ]
-    : primaryNav;
+    : visiblePrimaryNav;
   const nav = isOperator
     ? [
         ...baseNav,
@@ -196,7 +200,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       </main>
 
       <nav className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
-        {mobileNav.map((item) => {
+        {mobileNav
+          .filter((item) => !(isNativeApp && item.to === "/billing"))
+          .map((item) => {
           const active = pathname.startsWith(item.to);
           return (
             <Link

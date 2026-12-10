@@ -82,6 +82,35 @@ function AuthPage() {
     }
   };
 
+  const apple = async () => {
+    if (await isNativeApp()) {
+      try {
+        await startNativeOAuth("apple");
+      } catch {
+        toast.error("Apple sign-in failed. Try email instead.");
+      }
+      return;
+    }
+    window.sessionStorage.setItem("radar:auth-next", "/dashboard");
+    const result = await lovable.auth.signInWithOAuth("apple", {
+      redirect_uri: `${window.location.origin}/auth/callback`,
+    });
+    if (result.error) {
+      toast.error("Apple sign-in failed. Try email instead.");
+      return;
+    }
+    if (result.redirected) return;
+    for (let i = 0; i < 20; i += 1) {
+      const { data } = await supabase.auth.getSession();
+      if (data.session) {
+        navigate({ to: "/dashboard", replace: true });
+        return;
+      }
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    toast.error("Signed in with Apple, but the session didn't stick. Please retry.");
+  };
+
   const google = async () => {
     // iOS/Android shell: a normal redirect would jump out to Safari and leave
     // the user there. Use the in-app browser + custom URL scheme instead.
@@ -193,6 +222,9 @@ function AuthPage() {
             </div>
             <Button variant="outline" className="w-full" onClick={google}>
               Continue with Google
+            </Button>
+            <Button variant="outline" className="mt-2 w-full" onClick={apple}>
+              Continue with Apple
             </Button>
           </>
         )}

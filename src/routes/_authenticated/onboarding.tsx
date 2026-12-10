@@ -1,3 +1,4 @@
+import { useIsNativeApp } from "@/hooks/use-native-app";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
@@ -88,6 +89,7 @@ type Step =
   | "notify";
 
 function Onboarding() {
+  const isNativeApp = useIsNativeApp();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const loadState = useServerFn(getOnboardingState);
@@ -306,15 +308,17 @@ function Onboarding() {
             Your plan includes {state.maxRadars} active radars. Nothing was changed or removed.
           </p>
           <div className="mt-8 space-y-3">
-            <Button
-              className="h-12 w-full text-base"
-              onClick={async () => {
-                await track("upgrade_clicked", { source: "onboarding_limit" });
-                navigate({ to: "/billing" });
-              }}
-            >
-              Upgrade to Pro
-            </Button>
+            {!isNativeApp && (
+              <Button
+                className="h-12 w-full text-base"
+                onClick={async () => {
+                  await track("upgrade_clicked", { source: "onboarding_limit" });
+                  navigate({ to: "/billing" });
+                }}
+              >
+                Upgrade to Pro
+              </Button>
+            )}
             <Button variant="ghost" className="h-12 w-full" onClick={() => navigate({ to: "/dashboard" })}>
               Back to dashboard
             </Button>
