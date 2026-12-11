@@ -31,14 +31,11 @@ export async function startNativeOAuth(provider: "google" | "apple" | "microsoft
   const state = randomState();
   window.sessionStorage.setItem(STATE_KEY, state);
 
-  const params = new URLSearchParams({
-    provider,
-    // The broker only redirects to our own origin. That page then forwards the
-    // tokens to the custom scheme so iOS reopens the app.
-    redirect_uri: `${window.location.origin}/auth/callback?native=1`,
-    state,
-  });
-  await Browser.open({ url: `/~oauth/initiate?${params.toString()}`.replace(/^\//, `${window.location.origin}/`) });
+  // Open our own page first: it stores the hand-off marker in the sheet's own
+  // sessionStorage (the broker may drop query markers) and then forwards to the
+  // OAuth broker.
+  const params = new URLSearchParams({ radar_native_start: provider, state });
+  await Browser.open({ url: `${window.location.origin}/auth?${params.toString()}` });
 }
 
 export function readStoredState(): string | null {
