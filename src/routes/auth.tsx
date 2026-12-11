@@ -9,6 +9,8 @@ import { Label } from "@/components/ui/label";
 import { Wordmark } from "@/components/radar-mark";
 import { track } from "@/lib/analytics";
 import { isNativeApp, startNativeOAuth } from "@/lib/native-auth";
+import appleBlack from "@/assets/apple-sign-in-black.svg.asset.json";
+import appleWhite from "@/assets/apple-sign-in-white.svg.asset.json";
 
 export const Route = createFileRoute("/auth")({
   ssr: false,
@@ -21,6 +23,8 @@ export const Route = createFileRoute("/auth")({
       },
       { property: "og:title", content: "Sign in — Radar Intelligence" },
       { property: "og:description", content: "Access your personal monitoring intelligence." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: AuthPage,
@@ -220,10 +224,12 @@ function AuthPage() {
               <span className="mono-label">or</span>
               <span className="h-px flex-1 bg-border" />
             </div>
-            <Button variant="outline" className="w-full" onClick={google}>
+            <Button variant="outline" className="h-11 w-full" onClick={google}>
               Continue with Google
             </Button>
-            <Button variant="outline" className="mt-2 w-full" onClick={apple}>
+            <Button variant="apple" className="mt-2 h-11 w-full gap-1.5 px-8 py-0 text-[19px]" onClick={apple}>
+              <img src={appleWhite.url} alt="" aria-hidden="true" className="h-11 w-[31px] shrink-0 dark:hidden" />
+              <img src={appleBlack.url} alt="" aria-hidden="true" className="hidden h-11 w-[31px] shrink-0 dark:block" />
               Continue with Apple
             </Button>
           </>
