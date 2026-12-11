@@ -622,10 +622,7 @@ function Onboarding() {
 
           <p className="mt-7 text-sm font-medium">{c.howOften}</p>
           <div className="mt-3 space-y-2">
-            {c.frequency
-              // Inside the iOS app no paid plans are mentioned or locked options shown.
-              .filter((choice) => !(isNativeApp && frequencyToMinutes(choice.value) < state.minIntervalMinutes))
-              .map((choice) => {
+            {c.frequency.map((choice) => {
               const locked = frequencyToMinutes(choice.value) < state.minIntervalMinutes;
               const selected = frequency === choice.value;
               return (
