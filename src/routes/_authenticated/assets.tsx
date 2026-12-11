@@ -10,6 +10,7 @@ import { ASSET_CATALOG, type AssetKind } from "@/lib/assets/catalog";
 import { getAssetLimit, setAssetWatch } from "@/lib/assets/watch.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { AssetPreferences } from "@/components/asset-preferences";
 import type { AssetDatabase } from "@/lib/assets/database";
 
 // Reuse the existing authenticated client; this does not apply the pending schema.
@@ -148,6 +149,7 @@ function Assets() {
           </section>
         ))
       )}
+      <AssetPreferences />
     </div>
   );
 }

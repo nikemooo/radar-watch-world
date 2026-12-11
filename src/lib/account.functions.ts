@@ -8,6 +8,9 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 // radars and monitor_runs without cascading.
 const USER_TABLES = [
   "asset_watches",
+  "asset_settings",
+  "custom_feeds",
+  "asset_deliveries",
   "push_outbox",
   "push_devices",
   "alert_decisions",
