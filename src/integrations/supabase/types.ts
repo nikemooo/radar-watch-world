@@ -175,6 +175,80 @@ export type Database = {
         }
         Relationships: []
       }
+      asset_analyses: {
+        Row: {
+          asset_id: string
+          created_at: string
+          direction: string
+          headline_en: string
+          headline_sv: string
+          id: string
+          model: string | null
+          sources: NonNullable<Json>
+          strength: number
+          summary_en: string
+          summary_sv: string
+          trigger_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          asset_id: string
+          created_at?: string
+          direction: string
+          headline_en: string
+          headline_sv: string
+          id?: string
+          model?: string | null
+          sources?: NonNullable<Json>
+          strength: number
+          summary_en: string
+          summary_sv: string
+          trigger_id: string
+        }
+        Update: {
+          asset_id?: string
+          created_at?: string
+          direction?: string
+          headline_en?: string
+          headline_sv?: string
+          id?: string
+          model?: string | null
+          sources?: NonNullable<Json>
+          strength?: number
+          summary_en?: string
+          summary_sv?: string
+          trigger_id?: string
+        }
+        Relationships: []
+      }
+      asset_deliveries: {
+        Row: {
+          alert_id: string | null
+          analysis_id: string
+          delivered_at: string
+          latency_seconds: number
+          trigger_detected_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          alert_id?: string | null
+          analysis_id: string
+          delivered_at?: string
+          latency_seconds: number
+          trigger_detected_at: string
+          user_id: string
+        }
+        Update: {
+          alert_id?: string | null
+          analysis_id?: string
+          delivered_at?: string
+          latency_seconds?: number
+          trigger_detected_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       asset_ticks: {
         Row: {
           asset_id: string
