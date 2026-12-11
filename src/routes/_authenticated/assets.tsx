@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, EyeOff, TrendingDown, TrendingUp } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -6,12 +7,20 @@ import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ASSET_CATALOG, type AssetKind } from "@/lib/assets/catalog";
+import type { AssetDatabase } from "@/lib/assets/database";
+
+// Reuse the existing authenticated client; this does not apply the pending schema.
+const assetClient = supabase as unknown as SupabaseClient<AssetDatabase>;
 
 export const Route = createFileRoute("/_authenticated/assets")({
   head: () => ({
     meta: [
       { title: "Assets — Radar" },
       { name: "description", content: "Choose which markets Radar should watch for you." },
+      { property: "og:title", content: "Assets — Radar" },
+      { property: "og:description", content: "Choose which markets Radar should watch for you." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Assets,
@@ -53,9 +62,9 @@ function Assets() {
     queryFn: async () => {
       const since = new Date(Date.now() - 24 * 3_600_000).toISOString();
       const [watches, ticks, triggers] = await Promise.all([
-        supabase.from("asset_watches").select("asset_id"),
-        supabase.from("asset_ticks").select("asset_id, price, currency, fetched_at").order("fetched_at", { ascending: false }).limit(400),
-        supabase.from("asset_triggers").select("asset_id, direction, change_pct, detected_at").gte("detected_at", since).order("detected_at", { ascending: false }).limit(100),
+        assetClient.from("asset_watches").select("asset_id"),
+        assetClient.from("asset_ticks").select("asset_id, price, currency, fetched_at").order("fetched_at", { ascending: false }).limit(400),
+        assetClient.from("asset_triggers").select("asset_id, direction, change_pct, detected_at").gte("detected_at", since).order("detected_at", { ascending: false }).limit(100),
       ]);
       if (watches.error) throw watches.error;
       const price = new Map<string, { price: number; currency: string | null }>();
@@ -71,10 +80,10 @@ function Assets() {
       if (on) {
         const { data: auth } = await supabase.auth.getUser();
         if (!auth.user) throw new Error("Not signed in");
-        const { error } = await supabase.from("asset_watches").insert({ asset_id: id, user_id: auth.user.id });
+        const { error } = await assetClient.from("asset_watches").insert({ asset_id: id, user_id: auth.user.id });
         if (error && error.code !== "23505") throw error;
       } else {
-        const { error } = await supabase.from("asset_watches").delete().eq("asset_id", id);
+        const { error } = await assetClient.from("asset_watches").delete().eq("asset_id", id);
         if (error) throw error;
       }
     },
