@@ -45,6 +45,16 @@ function BillingGate() {
         <p className="mt-3 text-sm text-muted-foreground">
           Manage your Radar account on our website.
         </p>
+        <button
+          type="button"
+          className="mt-4 text-sm underline hover:text-foreground"
+          onClick={async () => {
+            const { Browser } = await import("@capacitor/browser");
+            await Browser.open({ url: window.location.origin });
+          }}
+        >
+          Open radar-watch-world.lovable.app
+        </button>
       </div>
     );
   }

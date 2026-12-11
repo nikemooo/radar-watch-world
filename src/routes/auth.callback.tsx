@@ -47,15 +47,10 @@ function isNativeHandoff(): boolean {
   return Boolean(state && NATIVE_STATE.test(state));
 }
 
-function forwardToNativeApp(): boolean {
-  if (!isNativeHandoff()) return false;
-  const search = new URLSearchParams(window.location.search);
-  search.delete("native");
-  const query = search.toString();
-  window.location.replace(
-    `radar://auth-callback${query ? `?${query}` : ""}${window.location.hash}`,
-  );
-  return true;
+/** Running inside the Capacitor app itself (not the in-app sign-in sheet). */
+function isNativeShell(): boolean {
+  const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+  return Boolean(cap?.isNativePlatform?.());
 }
 
 /** iPhone/iPad browser tabs (including the in-app sign-in sheet), not the app itself. */
@@ -70,17 +65,15 @@ function AuthCallback() {
   const navigate = useNavigate();
   const [failed, setFailed] = useState(false);
   const [appLink, setAppLink] = useState<string | null>(null);
-  const handedOff = forwardToNativeApp();
 
   useEffect(() => {
-    if (handedOff) return;
     let done = false;
     const finish = async (to: string) => {
       if (done) return;
       done = true;
       // Signed in inside an iPhone browser tab (for example the in-app sign-in
       // sheet whose hand-off marker was lost): offer to continue in the app.
-      if (isIosBrowser()) {
+      if (isIosBrowser() && !isNativeShell()) {
         const { data } = await supabase.auth.getSession();
         const s = data.session;
         if (s) {
@@ -88,7 +81,10 @@ function AuthCallback() {
             access_token: s.access_token,
             refresh_token: s.refresh_token,
           });
-          setAppLink(`radar://auth-callback#${frag.toString()}`);
+          const link = `radar://auth-callback#${frag.toString()}`;
+          setAppLink(link);
+          // Try to jump straight back; iOS may require a tap, so the button below stays.
+          if (isNativeHandoff()) window.setTimeout(() => window.location.assign(link), 300);
           return;
         }
       }
@@ -118,7 +114,7 @@ function AuthCallback() {
       window.clearInterval(timer);
       sub.subscription.unsubscribe();
     };
-  }, [navigate, handedOff]);
+  }, [navigate]);
 
   return (
     <div className="flex min-h-screen items-center justify-center px-4">
