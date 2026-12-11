@@ -265,6 +265,25 @@ export type Database = {
           },
         ]
       }
+      asset_settings: {
+        Row: {
+          sensitivity: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          sensitivity?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          sensitivity?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       asset_ticks: {
         Row: {
           asset_id: string
@@ -561,6 +580,37 @@ export type Database = {
           rate_version?: string
           reservation_unit_usd?: number | null
           verified?: boolean
+        }
+        Relationships: []
+      }
+      custom_feeds: {
+        Row: {
+          created_at: string
+          id: string
+          label: string
+          last_checked_at: string | null
+          last_item_at: string | null
+          url: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          label: string
+          last_checked_at?: string | null
+          last_item_at?: string | null
+          url: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          label?: string
+          last_checked_at?: string | null
+          last_item_at?: string | null
+          url?: string
+          user_id?: string
         }
         Relationships: []
       }
