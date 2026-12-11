@@ -110,6 +110,7 @@ function Assets() {
         assetClient.from("asset_watches").select("asset_id"),
         assetClient.from("asset_ticks").select("asset_id, price, currency, fetched_at").order("fetched_at", { ascending: false }).limit(400),
         assetClient.from("asset_triggers").select("asset_id, direction, change_pct, detected_at").gte("detected_at", since).order("detected_at", { ascending: false }).limit(100),
+        assetClient.from("custom_assets").select("id, yahoo, symbol, name, kind"),
       ]);
       if (watches.error) throw watches.error;
       const price = new Map<string, { price: number; currency: string | null }>();
@@ -202,7 +203,7 @@ function Assets() {
               </div>
             </section>
           )}
-          ORDER.map((kind) => (
+          {ORDER.map((kind) => (
           <section key={kind} className="space-y-3">
             <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">{c.kinds[kind]}</h2>
             <div className="grid gap-2 sm:grid-cols-2">
@@ -239,7 +240,7 @@ function Assets() {
               })}
             </div>
           </section>
-        ))
+        ))}
         </>
       )}
       <AssetPreferences />

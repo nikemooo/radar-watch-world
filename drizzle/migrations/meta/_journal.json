@@ -92,6 +92,13 @@
       "when": 1797028483765,
       "tag": "0012_0013_sensitivity_custom_feeds",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797032171138,
+      "tag": "0013_custom_assets",
+      "breakpoints": true
     }
   ]
 }
