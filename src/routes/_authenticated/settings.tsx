@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PushSettings } from "@/components/push-settings";
+import { DeleteAccount } from "@/components/delete-account";
 import { LOCALE_NAMES, useI18n, useT, type Locale } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/settings")({
@@ -173,6 +174,8 @@ function Settings() {
       <Button onClick={() => save.mutate()} disabled={save.isPending}>
         {save.isPending ? t("settings.saving") : t("settings.save")}
       </Button>
+
+      <DeleteAccount />
     </div>
   );
 }

@@ -234,6 +234,12 @@ function AuthPage() {
           </>
         )}
 
+        <p className="mt-5 text-xs text-muted-foreground">
+          By continuing you agree to our{" "}
+          <Link to="/terms" className="underline hover:text-foreground">Terms of Use</Link> and{" "}
+          <Link to="/privacy" className="underline hover:text-foreground">Privacy Policy</Link>. Radar is not financial advice.
+        </p>
+
         <div className="mt-6 space-y-1 text-sm text-muted-foreground">
           {mode === "signin" && (
             <>
