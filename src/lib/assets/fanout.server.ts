@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { findAsset } from "./catalog";
+import { loadAssetMap } from "./registry.server";
 import { deliveryDelayMs } from "./plan-limits";
 import { asSensitivity, passesSensitivity, type Sensitivity } from "./sensitivity";
 
@@ -47,13 +47,14 @@ export async function deliverAnalyses(
     .order("created_at", { ascending: true })
     .limit(50);
 
+  const assetMap = await loadAssetMap(db);
   const planCache = new Map<string, string>();
   const sensCache = new Map<string, Sensitivity>();
   const { getEntitlements } = await import("../billing/entitlements.server");
 
   for (const a of (analyses ?? []) as AnalysisRow[]) {
     if (out.delivered >= MAX_ALERTS_PER_TICK) break;
-    const asset = findAsset(a.asset_id);
+    const asset = assetMap.get(a.asset_id);
     if (!asset) continue;
     const [{ data: watchers }, { data: done }, { data: trig }] = await Promise.all([
       db.from("asset_watches").select("user_id").eq("asset_id", a.asset_id),

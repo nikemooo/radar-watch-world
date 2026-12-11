@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { findAsset, type CatalogAsset } from "./catalog";
+import { MOVE_THRESHOLD_PCT, type CatalogAsset } from "./catalog";
+import { loadAssetMap } from "./registry.server";
 import type { Headline } from "./news";
 
 type Db = SupabaseClient<any, any, any>;
@@ -7,6 +8,8 @@ type Db = SupabaseClient<any, any, any>;
 export const MAX_ANALYSES_PER_TICK = 3;
 export const MAX_ANALYSES_PER_ASSET_PER_DAY = 6;
 /** A trigger older than this is no longer news; skip instead of analysing late. */
+/** Hard ceiling on paid AI analyses per day across everything. Beyond it, template alerts only. */
+export const MAX_AI_ANALYSES_PER_DAY = 150;
 export const MAX_TRIGGER_AGE_MS = 2 * 3_600_000;
 
 export interface AnalysisDraft {
@@ -84,6 +87,52 @@ export function clampDraft(d: AnalysisDraft): AnalysisDraft {
   };
 }
 
+
+/** Strength 1-5 from how far the move exceeded this asset type's alert threshold. */
+export function templateStrength(kind: CatalogAsset["kind"], windowKind: string, changePct: number): number {
+  const limits = MOVE_THRESHOLD_PCT[kind];
+  const ratio = Math.abs(changePct) / (windowKind === "short" ? limits.short : limits.day);
+  if (ratio >= 3) return 5;
+  if (ratio >= 2) return 4;
+  if (ratio >= 1.5) return 3;
+  return 2;
+}
+
+/** Plain, factual alert text with no AI: numbers plus the headlines found. */
+export function templateDraft(
+  asset: CatalogAsset,
+  trig: { window_kind: string; direction: string; change_pct: number; price_from: number; price_to: number },
+  headlineCount: number,
+): AnalysisDraft {
+  const pct = `${trig.change_pct > 0 ? "+" : ""}${trig.change_pct}%`;
+  const up = trig.direction === "up";
+  const en = trig.window_kind === "short" ? "in the last hour" : "in the last 24 hours";
+  const sv = trig.window_kind === "short" ? "den senaste timmen" : "de senaste 24 timmarna";
+  const moved = `${trig.price_from} → ${trig.price_to}`;
+  return {
+    direction: up ? "up" : "down",
+    strength: templateStrength(asset.kind, trig.window_kind, trig.change_pct),
+    headline_en: `${asset.name.en} ${up ? "rose" : "fell"} ${pct} ${en}`,
+    headline_sv: `${asset.name.sv} ${up ? "steg" : "föll"} ${pct} ${sv}`,
+    summary_en: `Unusual move: ${moved}. ${headlineCount ? "Recent headlines are linked below; Radar has not analysed the cause." : "No related headlines were found, so the cause is unclear."} Upgrade for a full written analysis.`,
+    summary_sv: `Ovanlig rörelse: ${moved}. ${headlineCount ? "Senaste rubriker finns som länkar nedan; Radar har inte analyserat orsaken." : "Inga relaterade rubriker hittades, så orsaken är oklar."} Uppgradera för en fullständig analys.`,
+  };
+}
+
+/** Does anyone on a paid plan (or an internal account) watch this asset? */
+export async function hasPayingWatcher(db: Db, assetId: string): Promise<boolean> {
+  const { data: w } = await db.from("asset_watches").select("user_id").eq("asset_id", assetId).limit(1000);
+  const ids = (w ?? []).map((r: { user_id: string }) => r.user_id);
+  if (ids.length === 0) return false;
+  const [{ data: subs }, { data: internal }] = await Promise.all([
+    db.from("subscriptions").select("user_id, current_period_end").in("user_id", ids).in("status", ["active", "trialing", "past_due"]).limit(1000),
+    db.from("profiles").select("id").in("id", ids).eq("is_internal", true).neq("plan_key", "free").limit(1),
+  ]);
+  const now = Date.now();
+  const paying = (subs ?? []).some((s: { current_period_end: string | null }) => !s.current_period_end || Date.parse(s.current_period_end) > now);
+  return paying || (internal ?? []).length > 0;
+}
+
 /**
  * Analyse pending triggers once per move — the result is shared by everyone who
  * watches the asset, so cost does not grow with the number of users.
@@ -95,6 +144,7 @@ export async function analysePendingTriggers(
   const now = options.now ?? Date.now();
   const out = { analysed: 0, skipped: 0, failed: 0 };
   const analyze = options.analyze ?? defaultAnalyze;
+  const assetMap = await loadAssetMap(db);
   const headlinesFor =
     options.headlines ?? (async (a: CatalogAsset) => (await import("./news.server")).fetchHeadlines(a, now));
 
@@ -108,7 +158,7 @@ export async function analysePendingTriggers(
   let done = 0;
   for (const trig of pending ?? []) {
     const finish = (status: string) => db.from("asset_triggers").update({ analysis_status: status }).eq("id", trig.id);
-    const asset = findAsset(trig.asset_id);
+    const asset = assetMap.get(trig.asset_id);
     if (!asset || now - Date.parse(trig.detected_at) > MAX_TRIGGER_AGE_MS) {
       await finish("skipped");
       out.skipped++;
@@ -143,13 +193,22 @@ export async function analysePendingTriggers(
 
     try {
       const headlines = await headlinesFor(asset);
-      const draft = clampDraft(await analyze(asset, buildPrompt(asset, trig, headlines)));
+      // AI is paid for by paying watchers (and a daily ceiling); everyone else gets a factual template.
+      const { count: aiToday } = await db
+        .from("asset_analyses")
+        .select("id", { count: "exact", head: true })
+        .neq("model", "template")
+        .gte("created_at", new Date(now - 24 * 3_600_000).toISOString());
+      const useAi = (aiToday ?? 0) < MAX_AI_ANALYSES_PER_DAY && (await hasPayingWatcher(db, asset.id));
+      const draft = useAi
+        ? clampDraft(await analyze(asset, buildPrompt(asset, trig, headlines)))
+        : templateDraft(asset, trig, headlines.length);
       const { error } = await db.from("asset_analyses").insert({
         trigger_id: trig.id,
         asset_id: asset.id,
         ...draft,
         sources: headlines.map((h) => ({ title: `${h.source}: ${h.title}`, url: h.url })),
-        model: options.model ?? "google/gemini-3.6-flash",
+        model: useAi ? (options.model ?? "google/gemini-3.6-flash") : "template",
       });
       if (error) throw new Error("analysis insert failed");
       await finish("done");

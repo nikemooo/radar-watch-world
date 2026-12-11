@@ -13,10 +13,10 @@ export const setAssetWatch = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data, context }): Promise<{ ok: true } | { error: "unknown_asset" | "limit"; limit?: number }> => {
     const userId = (context as { userId: string }).userId;
-    const { findAsset } = await import("./catalog");
-    if (!findAsset(data.assetId)) return { error: "unknown_asset" };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const db = supabaseAdmin as any;
+    const { loadAssetMap } = await import("./registry.server");
+    if (!(await loadAssetMap(db)).has(data.assetId)) return { error: "unknown_asset" };
     if (!data.on) {
       await db.from("asset_watches").delete().eq("user_id", userId).eq("asset_id", data.assetId);
       return { ok: true };
@@ -97,4 +97,72 @@ export const addCustomFeed = createServerFn({ method: "POST" })
     }
     await db.from("custom_feeds").upsert({ user_id: userId, url: checked.url, label: data.label }, { onConflict: "user_id,url" });
     return { ok: true };
+  });
+
+const MAX_CUSTOM_ASSETS = 300;
+
+/** Search any listed instrument by name or ticker (free Yahoo search). */
+export const searchAssets = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { query: string }) => ({ query: String(input?.query ?? "").trim().slice(0, 40) }))
+  .handler(async ({ data }): Promise<{ hits: import("./yahoo-search").SearchHit[] }> => {
+    if (data.query.length < 2) return { hits: [] };
+    try {
+      const res = await fetch(
+        `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(data.query)}&quotesCount=8&newsCount=0`,
+        { signal: AbortSignal.timeout(6000), headers: { "User-Agent": "Mozilla/5.0 (compatible; RadarBot/1.0)" } },
+      );
+      if (!res.ok) return { hits: [] };
+      const { mapSearchResults } = await import("./yahoo-search");
+      return { hits: mapSearchResults(await res.json()) };
+    } catch {
+      return { hits: [] };
+    }
+  });
+
+/** Add any instrument as a watchable asset and start watching it. Plan limits apply. */
+export const addCustomAsset = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { yahoo: string }) => ({ yahoo: String(input?.yahoo ?? "").trim() }))
+  .handler(async ({ data, context }): Promise<{ ok: true; assetId: string } | { error: "invalid" | "unknown_symbol" | "limit" | "capacity"; limit?: number }> => {
+    const userId = (context as { userId: string }).userId;
+    const { isValidYahooSymbol, mapSearchResults, slugFor } = await import("./yahoo-search");
+    if (!isValidYahooSymbol(data.yahoo)) return { error: "invalid" };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as any;
+    const id = slugFor(data.yahoo);
+
+    const { data: existing } = await db.from("custom_assets").select("id").eq("id", id).maybeSingle();
+    if (!existing) {
+      const { count } = await db.from("custom_assets").select("id", { count: "exact", head: true });
+      if ((count ?? 0) >= MAX_CUSTOM_ASSETS) return { error: "capacity" };
+      // Never trust the browser: re-resolve the symbol with the search feed and require a live price.
+      let hit: import("./yahoo-search").SearchHit | undefined;
+      try {
+        const res = await fetch(
+          `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(data.yahoo)}&quotesCount=8&newsCount=0`,
+          { signal: AbortSignal.timeout(6000), headers: { "User-Agent": "Mozilla/5.0 (compatible; RadarBot/1.0)" } },
+        );
+        hit = mapSearchResults(await res.json()).find((h) => h.yahoo.toLowerCase() === data.yahoo.toLowerCase());
+        const { yahooQuote } = await import("@/lib/market/yahoo.server");
+        if (!hit || !(await yahooQuote(hit.yahoo))) return { error: "unknown_symbol" };
+      } catch {
+        return { error: "unknown_symbol" };
+      }
+      await db.from("custom_assets").upsert(
+        { id, yahoo: hit.yahoo, symbol: hit.symbol, name: hit.name, kind: hit.kind, created_by: userId },
+        { onConflict: "id", ignoreDuplicates: true },
+      );
+    }
+    const [{ getEntitlements }, { watchLimit }] = await Promise.all([
+      import("@/lib/billing/entitlements.server"),
+      import("./plan-limits"),
+    ]);
+    const e = await getEntitlements(db, userId);
+    const limit = e.isInternal ? 30 : watchLimit(e.planKey);
+    const { data: mine } = await db.from("asset_watches").select("asset_id").eq("user_id", userId);
+    const already = (mine ?? []).some((r: { asset_id: string }) => r.asset_id === id);
+    if (!already && (mine ?? []).length >= limit) return { error: "limit", limit };
+    await db.from("asset_watches").upsert({ user_id: userId, asset_id: id }, { onConflict: "user_id,asset_id" });
+    return { ok: true, assetId: id };
   });
