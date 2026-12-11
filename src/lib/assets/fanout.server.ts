@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { findAsset } from "./catalog";
 import { deliveryDelayMs } from "./plan-limits";
+import { asSensitivity, passesSensitivity, type Sensitivity } from "./sensitivity";
 
 type Db = SupabaseClient<any, any, any>;
 
@@ -47,6 +48,7 @@ export async function deliverAnalyses(
     .limit(50);
 
   const planCache = new Map<string, string>();
+  const sensCache = new Map<string, Sensitivity>();
   const { getEntitlements } = await import("../billing/entitlements.server");
 
   for (const a of (analyses ?? []) as AnalysisRow[]) {
@@ -71,6 +73,23 @@ export async function deliverAnalyses(
       }
       if (now < Date.parse(a.created_at) + deliveryDelayMs(plan)) {
         out.waiting++;
+        continue;
+      }
+      let sens = sensCache.get(w.user_id);
+      if (!sens) {
+        const { data: setting } = await db.from("asset_settings").select("sensitivity").eq("user_id", w.user_id).maybeSingle();
+        sens = asSensitivity(setting?.sensitivity);
+        sensCache.set(w.user_id, sens);
+      }
+      if (!passesSensitivity(a.strength, sens)) {
+        // Below this person's threshold: record it so it is never reconsidered, but send nothing.
+        await db.from("asset_deliveries").insert({
+          user_id: w.user_id,
+          analysis_id: a.id,
+          trigger_detected_at: trig.detected_at,
+          latency_seconds: 0,
+          delivered_at: new Date(now).toISOString(),
+        });
         continue;
       }
       const { data: profile } = await db.from("profiles").select("market_code").eq("id", w.user_id).maybeSingle();
