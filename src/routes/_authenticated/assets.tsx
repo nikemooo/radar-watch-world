@@ -7,6 +7,9 @@ import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ASSET_CATALOG, type AssetKind } from "@/lib/assets/catalog";
+import { getAssetLimit, setAssetWatch } from "@/lib/assets/watch.functions";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
 import type { AssetDatabase } from "@/lib/assets/database";
 
 // Reuse the existing authenticated client; this does not apply the pending schema.
@@ -35,6 +38,8 @@ const COPY = {
     last: "Last price",
     noPrice: "Waiting for first price",
     moved: "Recent move",
+    limitInfo: (n: number, max: number, delay: number) => `You are watching ${n} of ${max} assets on your plan.${delay ? ` Alerts arrive about ${delay} minutes after the move; paid plans get them immediately.` : ""}`,
+    limitHit: (max: number) => `Your plan allows ${max} watched assets. Stop watching one first, or upgrade.`,
     kinds: { crypto: "Crypto", commodity: "Gold, oil & commodities", fx: "Currencies", index: "Indices", stock: "Stocks" } as Record<AssetKind, string>,
   },
   sv: {
@@ -45,6 +50,8 @@ const COPY = {
     last: "Senaste pris",
     noPrice: "Väntar på första priset",
     moved: "Senaste rörelse",
+    limitInfo: (n: number, max: number, delay: number) => `Du bevakar ${n} av ${max} tillgångar i din plan.${delay ? ` Notiser kommer cirka ${delay} minuter efter rörelsen; betalplaner får dem direkt.` : ""}`,
+    limitHit: (max: number) => `Din plan tillåter ${max} bevakade tillgångar. Sluta bevaka en först, eller uppgradera.`,
     kinds: { crypto: "Krypto", commodity: "Guld, olja & råvaror", fx: "Valutor", index: "Index", stock: "Aktier" } as Record<AssetKind, string>,
   },
 };
@@ -56,6 +63,9 @@ function Assets() {
   const c = COPY[locale === "sv" ? "sv" : "en"];
   const lang = locale === "sv" ? "sv" : "en";
   const queryClient = useQueryClient();
+  const setWatch = useServerFn(setAssetWatch);
+  const limitFn = useServerFn(getAssetLimit);
+  const limitQuery = useQuery({ queryKey: ["assets", "limit"], queryFn: () => limitFn() });
 
   const { data, isLoading } = useQuery({
     queryKey: ["assets", "overview"],
@@ -77,16 +87,13 @@ function Assets() {
 
   const toggle = useMutation({
     mutationFn: async ({ id, on }: { id: string; on: boolean }) => {
-      if (on) {
-        const { data: auth } = await supabase.auth.getUser();
-        if (!auth.user) throw new Error("Not signed in");
-        const { error } = await assetClient.from("asset_watches").insert({ asset_id: id, user_id: auth.user.id });
-        if (error && error.code !== "23505") throw error;
-      } else {
-        const { error } = await assetClient.from("asset_watches").delete().eq("asset_id", id);
-        if (error) throw error;
+      const res = await setWatch({ data: { assetId: id, on } });
+      if ("error" in res) {
+        if (res.error === "limit") throw new Error(c.limitHit(res.limit ?? 0));
+        throw new Error("Unknown asset");
       }
     },
+    onError: (e: Error) => toast.error(e.message),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["assets", "overview"] }),
   });
 
@@ -95,6 +102,9 @@ function Assets() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">{c.title}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{c.intro}</p>
+        {limitQuery.data && data && (
+          <p className="mt-2 text-sm">{c.limitInfo(data.watched.size, limitQuery.data.limit, limitQuery.data.delayMinutes)}</p>
+        )}
       </div>
       {isLoading || !data ? (
         <Skeleton className="h-64 w-full" />

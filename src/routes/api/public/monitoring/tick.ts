@@ -65,6 +65,10 @@ async function handleTick(request: Request): Promise<Response> {
     const { runAssetWatcher } = await import("@/lib/assets/watcher.server");
     const { supabaseAdmin: assetDb } = await import("@/integrations/supabase/client.server");
     assets = await runAssetWatcher(assetDb);
+    const { analysePendingTriggers } = await import("@/lib/assets/analysis.server");
+    const { deliverAnalyses } = await import("@/lib/assets/fanout.server");
+    await analysePendingTriggers(assetDb);
+    await deliverAnalyses(assetDb);
   } catch {
     assets = { error: true };
     console.error(JSON.stringify({ event: "asset_watcher_failed" }));
