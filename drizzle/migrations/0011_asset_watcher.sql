@@ -36,7 +36,7 @@ ALTER TABLE public.asset_triggers ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Signed-in users read asset triggers" ON public.asset_triggers FOR SELECT TO authenticated USING (true);
 
 CREATE TABLE public.asset_watches (
- user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+ user_id uuid NOT NULL,
  asset_id text NOT NULL,
  created_at timestamptz NOT NULL DEFAULT now(),
  PRIMARY KEY (user_id, asset_id)

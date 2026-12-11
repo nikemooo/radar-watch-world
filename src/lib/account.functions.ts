@@ -7,6 +7,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 // radar-scoped rows, and cost_events is detached first because it references
 // radars and monitor_runs without cascading.
 const USER_TABLES = [
+  "asset_watches",
   "push_outbox",
   "push_devices",
   "alert_decisions",
