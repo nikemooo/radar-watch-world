@@ -57,9 +57,23 @@ async function handleTick(request: Request): Promise<Response> {
     console.error(JSON.stringify({ event: "push_outbox_failed" }));
   }
 
+  // Free price watcher for the shared asset catalogue. Never affects scheduler health.
+  let assets: { watched: number; priced: number; failed: number; triggers: number } | { error: true } = {
+    watched: 0, priced: 0, failed: 0, triggers: 0,
+  };
+  try {
+    const { runAssetWatcher } = await import("@/lib/assets/watcher.server");
+    const { supabaseAdmin: assetDb } = await import("@/integrations/supabase/client.server");
+    assets = await runAssetWatcher(assetDb);
+  } catch {
+    assets = { error: true };
+    console.error(JSON.stringify({ event: "asset_watcher_failed" }));
+  }
+
   return Response.json({
     at: new Date().toISOString(),
     push,
+    assets,
     resumed: resumed.length,
     reaped: reaped.length,
     started: started.length,

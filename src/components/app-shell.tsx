@@ -12,6 +12,7 @@ import {
   Shield,
   LogOut,
   Plus,
+  LineChart,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -34,6 +35,7 @@ const primaryNav: NavItem[] = [
   { to: "/dashboard", label: "nav.dashboard", icon: LayoutDashboard },
   { to: "/radars", label: "nav.radars", icon: RadarIcon },
   { to: "/alerts", label: "nav.alerts", icon: Bell },
+  { to: "/assets", label: "nav.assets", icon: LineChart },
   { to: "/intelligence", label: "nav.intelligence", icon: Newspaper },
   { to: "/billing", label: "nav.billing", icon: CreditCard },
 ];
@@ -45,6 +47,7 @@ const mobileNav: (NavItem & { short: TranslationKey })[] = [
   { to: "/dashboard", label: "nav.dashboard", icon: LayoutDashboard, short: "nav.short.dashboard" },
   { to: "/radars", label: "nav.radars", icon: RadarIcon, short: "nav.short.radars" },
   { to: "/alerts", label: "nav.alerts", icon: Bell, short: "nav.short.alerts" },
+  { to: "/assets", label: "nav.assets", icon: LineChart, short: "nav.short.assets" },
   {
     to: "/intelligence",
     label: "nav.intelligence",
