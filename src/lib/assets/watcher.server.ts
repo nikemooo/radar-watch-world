@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { ASSET_CATALOG, type CatalogAsset } from "./catalog";
+import { type CatalogAsset } from "./catalog";
+import { loadAssetMap } from "./registry.server";
 import { detectMoves, TRIGGER_COOLDOWN_MS, type Tick } from "./triggers";
 
 // The generated Database type is extended after the migration is applied.
@@ -7,7 +8,9 @@ type Db = SupabaseClient<any, any, any>;
 
 /** An asset is re-priced at most this often. */
 export const PRICE_INTERVAL_MS = 4 * 60_000;
-const MAX_PER_TICK = 30;
+const MAX_PER_TICK = 60;
+/** User-added symbols are priced less often, which keeps free-feed traffic bounded. */
+export const CUSTOM_PRICE_INTERVAL_MS = 10 * 60_000;
 const HISTORY_MS = 26 * 3_600_000;
 const RETENTION_MS = 8 * 24 * 3_600_000;
 
@@ -37,7 +40,8 @@ export async function runAssetWatcher(
   const { data: watches, error } = await db.from("asset_watches").select("asset_id").limit(5000);
   if (error) throw new Error("asset watches read failed");
   const watched = new Set((watches ?? []).map((w: { asset_id: string }) => w.asset_id));
-  const due = (options.catalog ?? ASSET_CATALOG).filter((a) => watched.has(a.id));
+  const known = options.catalog ? [...options.catalog] : [...(await loadAssetMap(db)).values()];
+  const due = known.filter((a) => watched.has(a.id));
   summary.watched = due.length;
 
   const sinceIso = new Date(now - HISTORY_MS).toISOString();
@@ -60,7 +64,7 @@ export async function runAssetWatcher(
       at: Date.parse(r.fetched_at),
     }));
     const last = history.at(-1);
-    if (last && now - last.at < PRICE_INTERVAL_MS) continue;
+    if (last && now - last.at < (asset.id.startsWith("y:") ? CUSTOM_PRICE_INTERVAL_MS : PRICE_INTERVAL_MS)) continue;
     handled++;
 
     try {
@@ -103,6 +107,15 @@ export async function runAssetWatcher(
       summary.failed++;
     }
   }
+
+  // Housekeeping: forget user-added symbols nobody has watched for a week.
+  const { data: oldCustom } = await db
+    .from("custom_assets")
+    .select("id")
+    .lt("created_at", new Date(now - 7 * 24 * 3_600_000).toISOString())
+    .limit(500);
+  const orphans = (oldCustom ?? []).map((r: { id: string }) => r.id).filter((id: string) => !watched.has(id));
+  if (orphans.length > 0) await db.from("custom_assets").delete().in("id", orphans);
 
   // Housekeeping: keep a week of ticks, no more.
   await db.from("asset_ticks").delete().lt("fetched_at", new Date(now - RETENTION_MS).toISOString());

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { findAsset } from "./catalog";
+import { loadAssetMap } from "./registry.server";
 
 type Db = SupabaseClient<any, any, any>;
 
@@ -30,6 +30,7 @@ export async function sendWeeklySummaries(db: Db, options: { now?: number } = {}
   }
   if (byUser.size === 0) return out;
 
+  const assetMap = await loadAssetMap(db);
   const weekAgo = new Date(now - 7 * 24 * 3_600_000).toISOString();
   for (const [userId, assetIds] of byUser) {
     const { data: profile } = await db.from("profiles").select("timezone, digest_hour, market_code").eq("id", userId).maybeSingle();
@@ -47,7 +48,7 @@ export async function sendWeeklySummaries(db: Db, options: { now?: number } = {}
     const sv = (profile?.market_code ?? "").toUpperCase() === "SE";
     const lines: string[] = [];
     for (const id of assetIds) {
-      const asset = findAsset(id);
+      const asset = assetMap.get(id);
       if (!asset) continue;
       const [{ data: first }, { data: last }, { count: moves }] = await Promise.all([
         db.from("asset_ticks").select("price").eq("asset_id", id).gte("fetched_at", weekAgo).order("fetched_at", { ascending: true }).limit(1),

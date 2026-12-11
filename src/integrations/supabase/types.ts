@@ -583,6 +583,37 @@ export type Database = {
         }
         Relationships: []
       }
+      custom_assets: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          kind: string
+          name: string
+          symbol: string
+          yahoo: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id: string
+          kind: string
+          name: string
+          symbol: string
+          yahoo: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind?: string
+          name?: string
+          symbol?: string
+          yahoo?: string
+        }
+        Relationships: []
+      }
       custom_feeds: {
         Row: {
           created_at: string
