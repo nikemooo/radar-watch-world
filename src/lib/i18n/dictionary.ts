@@ -30,6 +30,7 @@ export const en = {
   "nav.dashboard": "Dashboard",
   "nav.radars": "My Radars",
   "nav.alerts": "Alerts",
+  "nav.assets": "Assets",
   "nav.intelligence": "Intelligence",
   "nav.billing": "Billing",
   "nav.settings": "Settings",
@@ -38,6 +39,7 @@ export const en = {
   "nav.short.dashboard": "Home",
   "nav.short.radars": "Radars",
   "nav.short.alerts": "Alerts",
+  "nav.short.assets": "Assets",
   "nav.short.intelligence": "Intel",
   "nav.short.billing": "Billing",
 
@@ -588,6 +590,7 @@ const sv: Dictionary = {
   "nav.dashboard": "Översikt",
   "nav.radars": "Mina radars",
   "nav.alerts": "Larm",
+  "nav.assets": "Tillgångar",
   "nav.intelligence": "Analyser",
   "nav.billing": "Betalning",
   "nav.settings": "Inställningar",
@@ -596,6 +599,7 @@ const sv: Dictionary = {
   "nav.short.dashboard": "Hem",
   "nav.short.radars": "Radars",
   "nav.short.alerts": "Larm",
+  "nav.short.assets": "Marknad",
   "nav.short.intelligence": "Analys",
   "nav.short.billing": "Betalning",
 
