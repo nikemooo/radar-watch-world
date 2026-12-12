@@ -115,7 +115,13 @@ export async function deliverAnalyses(
           user_id: w.user_id,
           radar_id: null,
           title: `${asset.symbol} ${pct} — ${sv ? a.headline_sv : a.headline_en}`.slice(0, 160),
-          summary: sv ? a.summary_sv : a.summary_en,
+          summary: `${sv ? a.summary_sv : a.summary_en}${
+            deliveryDelayMs(plan) > 0
+              ? sv
+                ? `\n\nLevererad ${Math.round(deliveryDelayMs(plan) / 60_000)} min efter betalande användare.`
+                : `\n\nDelivered ${Math.round(deliveryDelayMs(plan) / 60_000)} min after paying users.`
+              : ""
+          }`,
           what_changed: `${asset.name[sv ? "sv" : "en"]} ${pct} (${trig.price_from} → ${trig.price_to})`,
           why_it_matters: null,
           importance: importanceFor(a.strength),

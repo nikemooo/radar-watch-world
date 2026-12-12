@@ -55,10 +55,16 @@ export const getAssetLimit = createServerFn({ method: "GET" })
 export const setAssetSensitivity = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { sensitivity: string }) => ({ sensitivity: String(input?.sensitivity ?? "") }))
-  .handler(async ({ data, context }): Promise<{ ok: true }> => {
+  .handler(async ({ data, context }): Promise<{ ok: true } | { error: "paid_only" }> => {
     const userId = (context as { userId: string }).userId;
     const { asSensitivity } = await import("./sensitivity");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Sensitivity is a paid feature; free accounts stay on "balanced".
+    const { getEntitlements } = await import("@/lib/billing/entitlements.server");
+    const e = await getEntitlements(supabaseAdmin as any, userId);
+    if (e.planKey === "free" && !e.isInternal && asSensitivity(data.sensitivity) !== "balanced") {
+      return { error: "paid_only" };
+    }
     await (supabaseAdmin as any)
       .from("asset_settings")
       .upsert({ user_id: userId, sensitivity: asSensitivity(data.sensitivity), updated_at: new Date().toISOString() }, { onConflict: "user_id" });

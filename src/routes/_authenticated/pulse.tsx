@@ -7,7 +7,8 @@ import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ASSET_CATALOG } from "@/lib/assets/catalog";
-import { setPulseHidden } from "@/lib/assets/watch.functions";
+import { setPulseHidden, getAssetLimit } from "@/lib/assets/watch.functions";
+import { UpgradeBanner } from "@/components/upgrade-banner";
 
 export const Route = createFileRoute("/_authenticated/pulse")({
   head: () => ({
@@ -29,6 +30,7 @@ const COPY = {
     watchMore: "Choose what to watch",
     sources: "Sources",
     strength: "Strength",
+    teaser: "The full analysis is part of the paid plans.",
   },
   sv: {
     title: "Marknadspuls",
@@ -39,6 +41,7 @@ const COPY = {
     watchMore: "Välj vad du vill bevaka",
     sources: "Källor",
     strength: "Styrka",
+    teaser: "Hela analysen ingår i betalplanerna.",
   },
 };
 
@@ -56,6 +59,9 @@ function Pulse() {
   const c = COPY[lang];
   const queryClient = useQueryClient();
   const hideFn = useServerFn(setPulseHidden);
+  const limitFn = useServerFn(getAssetLimit);
+  const planQuery = useQuery({ queryKey: ["assets", "limit"], queryFn: () => limitFn() });
+  const teaser = planQuery.data?.planKey === "free";
 
   const { data, isLoading } = useQuery({
     queryKey: ["pulse"],
@@ -93,6 +99,7 @@ function Pulse() {
         <h1 className="text-2xl font-semibold tracking-tight">{c.title}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{c.intro}</p>
       </div>
+      <UpgradeBanner />
 
       {isLoading || !data ? (
         <Skeleton className="h-64 w-full" />
@@ -123,8 +130,12 @@ function Pulse() {
                     <EyeOff className="mr-1 h-4 w-4" />{c.hide}
                   </Button>
                 </div>
-                <p className="whitespace-pre-line text-sm text-muted-foreground">{lang === "sv" ? r.summary_sv : r.summary_en}</p>
-                {sources.length > 0 && (
+                {teaser ? (
+                  <TeaserText text={(lang === "sv" ? r.summary_sv : r.summary_en) ?? ""} note={c.teaser} />
+                ) : (
+                  <p className="whitespace-pre-line text-sm text-muted-foreground">{lang === "sv" ? r.summary_sv : r.summary_en}</p>
+                )}
+                {!teaser && sources.length > 0 && (
                   <div className="space-y-1 text-xs">
                     <div className="text-muted-foreground">{c.sources}</div>
                     {sources.slice(0, 4).map((s) => (
@@ -153,6 +164,24 @@ function Pulse() {
           </div>
         </section>
       )}
+    </div>
+  );
+}
+
+/** First sentence in the clear, the rest blurred. A teaser, not a security boundary. */
+function TeaserText({ text, note }: { text: string; note: string }) {
+  const m = text.match(/^(.+?[.!?])(\s|$)/s);
+  const head = m ? m[1]! : text.slice(0, 80);
+  const rest = text.slice(head.length).trim();
+  return (
+    <div className="text-sm text-muted-foreground">
+      <p>{head}</p>
+      {rest && (
+        <p aria-hidden className="mt-1 select-none whitespace-pre-line blur-sm">
+          {rest.slice(0, 240)}
+        </p>
+      )}
+      <p className="mt-1 text-xs text-primary">{note}</p>
     </div>
   );
 }
