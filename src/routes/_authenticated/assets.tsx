@@ -1,3 +1,4 @@
+import { UpgradeBanner } from "@/components/upgrade-banner";
 import { createFileRoute } from "@tanstack/react-router";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -144,6 +145,7 @@ function Assets() {
           <p className="mt-2 text-sm">{c.limitInfo(data.watched.size, limitQuery.data.limit, limitQuery.data.delayMinutes)}</p>
         )}
       </div>
+      <UpgradeBanner />
       {isLoading || !data ? (
         <Skeleton className="h-64 w-full" />
       ) : (

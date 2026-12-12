@@ -7,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { addCustomFeed, setAssetSensitivity } from "@/lib/assets/watch.functions";
+import { addCustomFeed, getAssetLimit, setAssetSensitivity } from "@/lib/assets/watch.functions";
 import { asSensitivity, type Sensitivity } from "@/lib/assets/sensitivity";
 
 const COPY = {
@@ -15,6 +15,7 @@ const COPY = {
     sensTitle: "How sensitive should alerts be?",
     sens: { low: "Only big moves", balanced: "Balanced", high: "Everything notable" } as Record<Sensitivity, string>,
     sensHint: "Radar scores every move from 1 to 5. This decides which scores reach you.",
+    sensLocked: "Choosing sensitivity is part of the paid plans. Free accounts use Balanced.",
     srcTitle: "Your own news sources",
     srcHint: "Add up to 3 RSS feeds (paid plans). New articles arrive as alerts.",
     url: "https://example.com/feed.xml",
@@ -32,6 +33,7 @@ const COPY = {
     sensTitle: "Hur känsliga ska notiserna vara?",
     sens: { low: "Bara stora rörelser", balanced: "Balanserat", high: "Allt som är värt att notera" } as Record<Sensitivity, string>,
     sensHint: "Radar ger varje rörelse ett betyg från 1 till 5. Det här avgör vilka betyg som når dig.",
+    sensLocked: "Att välja känslighet ingår i betalplanerna. Gratiskonton använder Balanserat.",
     srcTitle: "Dina egna nyhetskällor",
     srcHint: "Lägg till upp till 3 RSS-flöden (betalplaner). Nya artiklar kommer som notiser.",
     url: "https://exempel.se/feed.xml",
@@ -52,6 +54,9 @@ export function AssetPreferences() {
   const c = COPY[locale === "sv" ? "sv" : "en"];
   const queryClient = useQueryClient();
   const saveSens = useServerFn(setAssetSensitivity);
+  const limitFn = useServerFn(getAssetLimit);
+  const planQuery = useQuery({ queryKey: ["assets", "limit"], queryFn: () => limitFn() });
+  const locked = planQuery.data?.planKey === "free";
   const addFeed = useServerFn(addCustomFeed);
   const [url, setUrl] = useState("");
   const [label, setLabel] = useState("");
@@ -68,7 +73,11 @@ export function AssetPreferences() {
   });
 
   const sens = useMutation({
-    mutationFn: (value: Sensitivity) => saveSens({ data: { sensitivity: value } }),
+    mutationFn: async (value: Sensitivity) => {
+      const res = await saveSens({ data: { sensitivity: value } });
+      if ("error" in res) throw new Error(c.sensLocked);
+    },
+    onError: (e: Error) => toast.error(e.message),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["assets", "settings"] }),
   });
   const add = useMutation({
@@ -97,12 +106,12 @@ export function AssetPreferences() {
         <h2 className="text-sm font-medium">{c.sensTitle}</h2>
         <div className="flex flex-wrap gap-2">
           {(["low", "balanced", "high"] as Sensitivity[]).map((v) => (
-            <Button key={v} size="sm" variant={current === v ? "default" : "outline"} onClick={() => sens.mutate(v)}>
+            <Button key={v} size="sm" variant={current === v ? "default" : "outline"} disabled={locked && v !== "balanced"} onClick={() => sens.mutate(v)}>
               {c.sens[v]}
             </Button>
           ))}
         </div>
-        <p className="text-xs text-muted-foreground">{c.sensHint}</p>
+        <p className="text-xs text-muted-foreground">{locked ? c.sensLocked : c.sensHint}</p>
       </section>
       <section className="space-y-3">
         <h2 className="text-sm font-medium">{c.srcTitle}</h2>

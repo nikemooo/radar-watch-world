@@ -63,6 +63,16 @@ export async function sendWeeklySummaries(db: Db, options: { now?: number } = {}
       lines.push(`${asset.name[sv ? "sv" : "en"]}: ${sign}${pct.toFixed(1)}% (${moves ?? 0} ${sv ? "ovanliga rörelser" : "unusual moves"})`);
     }
     if (lines.length === 0) continue;
+    const { getEntitlements } = await import("../billing/entitlements.server");
+    const { deliveryDelayMs } = await import("./plan-limits");
+    const delay = Math.round(deliveryDelayMs((await getEntitlements(db, userId)).planKey) / 60_000);
+    if (delay > 0) {
+      lines.push(
+        sv
+          ? `Betalande användare fick varje notis ${delay} minuter före dig.`
+          : `Paying users received every alert ${delay} minutes before you.`,
+      );
+    }
     const { error } = await db.from("alerts").insert({
       user_id: userId,
       radar_id: null,

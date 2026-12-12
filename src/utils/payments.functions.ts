@@ -88,6 +88,7 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
 
       // Launch offer: applied automatically while the coupon secret is configured.
       const foundingCoupon = process.env['STRIPE_FOUNDING_COUPON'];
+      const trialDays = Math.max(0, Math.min(30, Number(process.env['STRIPE_TRIAL_DAYS'] ?? "7") || 0));
 
       const session = await stripe.checkout.sessions.create({
         mode: "subscription",
@@ -103,6 +104,8 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
             ? { customer_email: claims.email }
             : {}),
         subscription_data: {
+          // 7-day free trial for first-time subscribers only (set STRIPE_TRIAL_DAYS=0 to switch off).
+          ...(!existing && trialDays > 0 ? { trial_period_days: trialDays } : {}),
           metadata: {
             user_id: userId,
             plan_key: data.planKey,

@@ -1,3 +1,4 @@
+import { SupportChat } from "@/components/support-chat";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -174,6 +175,8 @@ function Settings() {
       <Button onClick={() => save.mutate()} disabled={save.isPending}>
         {save.isPending ? t("settings.saving") : t("settings.save")}
       </Button>
+
+      <SupportChat />
 
       <DeleteAccount />
     </div>

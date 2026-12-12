@@ -4,7 +4,7 @@ import { Wordmark } from "@/components/radar-mark";
 import { useI18n } from "@/lib/i18n";
 
 export const LEGAL_CONTACT_EMAIL = "lucascan7@gmail.com";
-export const LEGAL_UPDATED = "2026-12-11";
+export const LEGAL_UPDATED = "2026-12-12";
 
 export type LegalSection = { heading: string; body: ReactNode };
 
