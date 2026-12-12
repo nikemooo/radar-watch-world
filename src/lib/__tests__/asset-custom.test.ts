@@ -51,3 +51,12 @@ describe("template alerts (no AI)", () => {
     expect(templateDraft(asset, trig, 2).summary_en).toContain("has not analysed the cause");
   });
 });
+
+import { FREE_AI_POOL_PER_DAY, MAX_AI_ANALYSES_PER_DAY, FREE_POOL_MARK } from "../assets/analysis.server";
+describe("AI cost guards", () => {
+  it("keeps the free launch pool inside the global ceiling", () => {
+    expect(FREE_AI_POOL_PER_DAY).toBeGreaterThanOrEqual(0);
+    expect(FREE_AI_POOL_PER_DAY).toBeLessThan(MAX_AI_ANALYSES_PER_DAY);
+    expect(FREE_POOL_MARK.startsWith(":")).toBe(true);
+  });
+});
