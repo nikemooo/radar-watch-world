@@ -71,7 +71,7 @@ export function findAsset(id: string): CatalogAsset | undefined {
 }
 
 /** Shown to new users as one-tap starting points. */
-export const POPULAR_ASSET_IDS = ["bitcoin", "gold", "spx", "nvda", "usdsek"] as const;
+export const POPULAR_ASSET_IDS = ["bitcoin", "gold", "spx", "nvda", "eurusd"] as const;
 
 /**
  * Priced and analysed even when nobody watches them, so the Market Pulse feed
