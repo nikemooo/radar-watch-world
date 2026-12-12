@@ -62,7 +62,7 @@ function AuthPage() {
         const { data: session } = await supabase.auth.getSession();
         if (session.session) {
           await track("signup");
-          navigate({ to: "/onboarding", replace: true });
+          navigate({ to: "/welcome", replace: true });
         } else {
           setSent("Check your inbox and confirm your email address to activate your account.");
         }

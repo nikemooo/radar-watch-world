@@ -75,7 +75,7 @@ function Dashboard() {
 
   useEffect(() => {
     if (onboarding && !onboarding.onboardingDone && onboarding.radarCount === 0) {
-      navigate({ to: "/onboarding", replace: true });
+      navigate({ to: "/welcome", replace: true });
     }
   }, [onboarding, navigate]);
 

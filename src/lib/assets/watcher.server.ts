@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { type CatalogAsset } from "./catalog";
+import { ALWAYS_ON_ASSET_IDS, type CatalogAsset } from "./catalog";
 import { loadAssetMap } from "./registry.server";
 import { detectMoves, TRIGGER_COOLDOWN_MS, type Tick } from "./triggers";
 
@@ -39,7 +39,7 @@ export async function runAssetWatcher(
 
   const { data: watches, error } = await db.from("asset_watches").select("asset_id").limit(5000);
   if (error) throw new Error("asset watches read failed");
-  const watched = new Set((watches ?? []).map((w: { asset_id: string }) => w.asset_id));
+  const watched = new Set<string>([...ALWAYS_ON_ASSET_IDS, ...(watches ?? []).map((w: { asset_id: string }) => w.asset_id)]);
   const known = options.catalog ? [...options.catalog] : [...(await loadAssetMap(db)).values()];
   const due = known.filter((a) => watched.has(a.id));
   summary.watched = due.length;

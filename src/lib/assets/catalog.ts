@@ -69,3 +69,12 @@ export const ASSET_CATALOG: readonly CatalogAsset[] = [
 export function findAsset(id: string): CatalogAsset | undefined {
   return ASSET_CATALOG.find((x) => x.id === id);
 }
+
+/** Shown to new users as one-tap starting points. */
+export const POPULAR_ASSET_IDS = ["bitcoin", "gold", "spx", "nvda", "usdsek"] as const;
+
+/**
+ * Priced and analysed even when nobody watches them, so the Market Pulse feed
+ * is never empty. They draw on the free launch pool, not on paying users.
+ */
+export const ALWAYS_ON_ASSET_IDS: readonly string[] = POPULAR_ASSET_IDS;
