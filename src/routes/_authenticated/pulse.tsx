@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ASSET_CATALOG } from "@/lib/assets/catalog";
 import { setPulseHidden, getAssetLimit } from "@/lib/assets/watch.functions";
 import { UpgradeBanner } from "@/components/upgrade-banner";
+import { summarise, type OutcomeRow } from "@/lib/assets/outcomes";
 
 export const Route = createFileRoute("/_authenticated/pulse")({
   head: () => ({
@@ -31,6 +32,10 @@ const COPY = {
     sources: "Sources",
     strength: "Strength",
     teaser: "The full analysis is part of the paid plans.",
+    trackTitle: "Track record, last 30 days",
+    trackHint: "After each flagged move we check the price 1, 4 and 24 hours later. \"Continued\" means the price kept going in the same direction. This is statistics, not a forecast or advice.",
+    trackNone: "Collecting data. Results appear after a few flagged moves.",
+    trackRow: (h: string, n: number, k: number) => `${h} later: continued ${k} of ${n} times`,
   },
   sv: {
     title: "Marknadspuls",
@@ -42,6 +47,10 @@ const COPY = {
     sources: "Källor",
     strength: "Styrka",
     teaser: "Hela analysen ingår i betalplanerna.",
+    trackTitle: "Spårrekord, senaste 30 dagarna",
+    trackHint: "Efter varje flaggad rörelse kontrollerar vi priset 1, 4 och 24 timmar senare. \"Fortsatte\" betyder att priset fortsatte åt samma håll. Det är statistik, inte en prognos eller rådgivning.",
+    trackNone: "Samlar in data. Resultat visas efter några flaggade rörelser.",
+    trackRow: (h: string, n: number, k: number) => `${h} senare: fortsatte ${k} av ${n} gånger`,
   },
 };
 
@@ -62,6 +71,18 @@ function Pulse() {
   const limitFn = useServerFn(getAssetLimit);
   const planQuery = useQuery({ queryKey: ["assets", "limit"], queryFn: () => limitFn() });
   const teaser = planQuery.data?.planKey === "free";
+  const track = useQuery({
+    queryKey: ["assets", "outcomes"],
+    queryFn: async () => {
+      const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
+      const { data: rows } = await (supabase as any)
+        .from("asset_outcomes")
+        .select("direction, price_at, price_1h, price_4h, price_24h")
+        .gte("detected_at", since)
+        .limit(2000);
+      return (rows ?? []) as OutcomeRow[];
+    },
+  });
 
   const { data, isLoading } = useQuery({
     queryKey: ["pulse"],
@@ -151,6 +172,18 @@ function Pulse() {
           })}
         </div>
       )}
+
+      <section className="space-y-2 rounded-lg border bg-card p-4">
+        <h2 className="text-sm font-medium">{c.trackTitle}</h2>
+        {(["1h", "4h", "24h"] as const).map((h) => {
+          const r = summarise(track.data ?? [], h);
+          return r.measured >= 3 ? (
+            <p key={h} className="text-sm">{c.trackRow(h, r.measured, r.continued)}</p>
+          ) : null;
+        })}
+        {summarise(track.data ?? [], "1h").measured < 3 && <p className="text-sm text-muted-foreground">{c.trackNone}</p>}
+        <p className="text-xs text-muted-foreground">{c.trackHint}</p>
+      </section>
 
       {data && data.hidden.length > 0 && (
         <section className="space-y-2">

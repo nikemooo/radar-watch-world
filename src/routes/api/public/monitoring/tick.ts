@@ -73,6 +73,8 @@ async function handleTick(request: Request): Promise<Response> {
     const { sendWeeklySummaries } = await import("@/lib/assets/weekly.server");
     await pollCustomFeeds(assetDb);
     await sendWeeklySummaries(assetDb);
+    const { recordOutcomes } = await import("@/lib/assets/outcomes.server");
+    await recordOutcomes(assetDb);
   } catch {
     assets = { error: true };
     console.error(JSON.stringify({ event: "asset_watcher_failed" }));
