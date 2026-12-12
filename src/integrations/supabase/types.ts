@@ -267,17 +267,20 @@ export type Database = {
       }
       asset_settings: {
         Row: {
+          hidden_assets: string[]
           sensitivity: string
           updated_at: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
+          hidden_assets?: string[]
           sensitivity?: string
           updated_at?: string
           user_id: string
         }
         Update: {
+          hidden_assets?: string[]
           sensitivity?: string
           updated_at?: string
           user_id?: string
