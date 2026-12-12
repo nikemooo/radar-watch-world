@@ -166,3 +166,21 @@ export const addCustomAsset = createServerFn({ method: "POST" })
     await db.from("asset_watches").upsert({ user_id: userId, asset_id: id }, { onConflict: "user_id,asset_id" });
     return { ok: true, assetId: id };
   });
+
+/** Hide or show one asset in the Market Pulse feed. */
+export const setPulseHidden = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { assetId: string; hidden: boolean }) => ({
+    assetId: String(input?.assetId ?? "").slice(0, 40),
+    hidden: input?.hidden === true,
+  }))
+  .handler(async ({ data, context }): Promise<{ ok: true }> => {
+    const userId = (context as { userId: string }).userId;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as any;
+    const { data: row } = await db.from("asset_settings").select("hidden_assets").eq("user_id", userId).maybeSingle();
+    const current: string[] = row?.hidden_assets ?? [];
+    const next = data.hidden ? [...new Set([...current, data.assetId])].slice(0, 100) : current.filter((id) => id !== data.assetId);
+    await db.from("asset_settings").upsert({ user_id: userId, hidden_assets: next, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+    return { ok: true };
+  });

@@ -2,6 +2,7 @@ import { useIsNativeApp } from "@/hooks/use-native-app";
 import { Link, useNavigate, useRouterState, type LinkProps } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Activity,
   Bell,
   CreditCard,
   LayoutDashboard,
@@ -35,6 +36,7 @@ const primaryNav: NavItem[] = [
   { to: "/dashboard", label: "nav.dashboard", icon: LayoutDashboard },
   { to: "/radars", label: "nav.radars", icon: RadarIcon },
   { to: "/alerts", label: "nav.alerts", icon: Bell },
+  { to: "/pulse", label: "nav.pulse", icon: Activity },
   { to: "/assets", label: "nav.assets", icon: LineChart },
   { to: "/intelligence", label: "nav.intelligence", icon: Newspaper },
   { to: "/billing", label: "nav.billing", icon: CreditCard },
@@ -47,13 +49,8 @@ const mobileNav: (NavItem & { short: TranslationKey })[] = [
   { to: "/dashboard", label: "nav.dashboard", icon: LayoutDashboard, short: "nav.short.dashboard" },
   { to: "/radars", label: "nav.radars", icon: RadarIcon, short: "nav.short.radars" },
   { to: "/alerts", label: "nav.alerts", icon: Bell, short: "nav.short.alerts" },
+  { to: "/pulse", label: "nav.pulse", icon: Activity, short: "nav.short.pulse" },
   { to: "/assets", label: "nav.assets", icon: LineChart, short: "nav.short.assets" },
-  {
-    to: "/intelligence",
-    label: "nav.intelligence",
-    icon: Newspaper,
-    short: "nav.short.intelligence",
-  },
   { to: "/billing", label: "nav.billing", icon: CreditCard, short: "nav.short.billing" },
 ];
 
@@ -102,7 +99,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const t = useT();
 
   // Onboarding is a focused, distraction-free flow: no sidebar, no tab bar.
-  if (pathname.startsWith("/onboarding")) {
+  if (pathname.startsWith("/onboarding") || pathname.startsWith("/welcome")) {
     return <div className="min-h-screen bg-background">{children}</div>;
   }
 

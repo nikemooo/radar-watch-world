@@ -60,3 +60,14 @@ describe("AI cost guards", () => {
     expect(FREE_POOL_MARK.startsWith(":")).toBe(true);
   });
 });
+
+import { ALWAYS_ON_ASSET_IDS, POPULAR_ASSET_IDS } from "../assets/catalog";
+describe("launch content", () => {
+  it("offers five popular assets that all exist and are always analysed", () => {
+    expect(POPULAR_ASSET_IDS).toHaveLength(5);
+    for (const id of POPULAR_ASSET_IDS) {
+      expect(findAsset(id)).toBeDefined();
+      expect(ALWAYS_ON_ASSET_IDS).toContain(id);
+    }
+  });
+});

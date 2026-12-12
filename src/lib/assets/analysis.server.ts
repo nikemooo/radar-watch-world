@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { MOVE_THRESHOLD_PCT, type CatalogAsset } from "./catalog";
+import { ALWAYS_ON_ASSET_IDS, MOVE_THRESHOLD_PCT, type CatalogAsset } from "./catalog";
 import { loadAssetMap } from "./registry.server";
 import type { Headline } from "./news";
 
@@ -182,7 +182,7 @@ export async function analysePendingTriggers(
       .select("id", { count: "exact", head: true })
       .eq("asset_id", asset.id)
       .gte("created_at", new Date(now - 24 * 3_600_000).toISOString());
-    if (!watchers || (today ?? 0) >= MAX_ANALYSES_PER_ASSET_PER_DAY) {
+    if ((!watchers && !ALWAYS_ON_ASSET_IDS.includes(asset.id)) || (today ?? 0) >= MAX_ANALYSES_PER_ASSET_PER_DAY) {
       await finish("skipped");
       out.skipped++;
       continue;
