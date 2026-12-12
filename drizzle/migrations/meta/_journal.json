@@ -113,6 +113,13 @@
       "when": 1797096403630,
       "tag": "0015_pulse_hidden_assets",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797098024694,
+      "tag": "0016_0016_asset_outcomes",
+      "breakpoints": true
     }
   ]
 }

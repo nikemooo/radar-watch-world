@@ -265,6 +265,43 @@ export type Database = {
           },
         ]
       }
+      asset_outcomes: {
+        Row: {
+          asset_id: string
+          detected_at: string
+          direction: string
+          price_1h: number | null
+          price_24h: number | null
+          price_4h: number | null
+          price_at: number
+          trigger_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          asset_id: string
+          detected_at: string
+          direction: string
+          price_1h?: number | null
+          price_24h?: number | null
+          price_4h?: number | null
+          price_at: number
+          trigger_id: string
+          updated_at?: string
+        }
+        Update: {
+          asset_id?: string
+          detected_at?: string
+          direction?: string
+          price_1h?: number | null
+          price_24h?: number | null
+          price_4h?: number | null
+          price_at?: number
+          trigger_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       asset_settings: {
         Row: {
           hidden_assets: string[]
