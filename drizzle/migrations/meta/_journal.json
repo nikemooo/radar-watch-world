@@ -99,6 +99,13 @@
       "when": 1797032171138,
       "tag": "0013_custom_assets",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797095893495,
+      "tag": "0014_custom_assets_hide_creator",
+      "breakpoints": true
     }
   ]
 }
