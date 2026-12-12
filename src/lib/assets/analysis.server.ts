@@ -10,6 +10,13 @@ export const MAX_ANALYSES_PER_ASSET_PER_DAY = 6;
 /** A trigger older than this is no longer news; skip instead of analysing late. */
 /** Hard ceiling on paid AI analyses per day across everything. Beyond it, template alerts only. */
 export const MAX_AI_ANALYSES_PER_DAY = 150;
+/**
+ * Launch pool: this many AI analyses per day may go to assets that only free
+ * users watch, so the product is not empty before the first paying users exist.
+ * Lower it (or set 0) when paying users carry the load.
+ */
+export const FREE_AI_POOL_PER_DAY = 40;
+export const FREE_POOL_MARK = ":free-pool";
 export const MAX_TRIGGER_AGE_MS = 2 * 3_600_000;
 
 export interface AnalysisDraft {
@@ -194,12 +201,24 @@ export async function analysePendingTriggers(
     try {
       const headlines = await headlinesFor(asset);
       // AI is paid for by paying watchers (and a daily ceiling); everyone else gets a factual template.
+      const since = new Date(now - 24 * 3_600_000).toISOString();
       const { count: aiToday } = await db
         .from("asset_analyses")
         .select("id", { count: "exact", head: true })
         .neq("model", "template")
-        .gte("created_at", new Date(now - 24 * 3_600_000).toISOString());
-      const useAi = (aiToday ?? 0) < MAX_AI_ANALYSES_PER_DAY && (await hasPayingWatcher(db, asset.id));
+        .gte("created_at", since);
+      const underCeiling = (aiToday ?? 0) < MAX_AI_ANALYSES_PER_DAY;
+      const paid = underCeiling && (await hasPayingWatcher(db, asset.id));
+      let fromPool = false;
+      if (underCeiling && !paid) {
+        const { count: poolToday } = await db
+          .from("asset_analyses")
+          .select("id", { count: "exact", head: true })
+          .like("model", `%${FREE_POOL_MARK}`)
+          .gte("created_at", since);
+        fromPool = (poolToday ?? 0) < FREE_AI_POOL_PER_DAY;
+      }
+      const useAi = paid || fromPool;
       const draft = useAi
         ? clampDraft(await analyze(asset, buildPrompt(asset, trig, headlines)))
         : templateDraft(asset, trig, headlines.length);
@@ -208,7 +227,7 @@ export async function analysePendingTriggers(
         asset_id: asset.id,
         ...draft,
         sources: headlines.map((h) => ({ title: `${h.source}: ${h.title}`, url: h.url })),
-        model: useAi ? (options.model ?? "google/gemini-3.6-flash") : "template",
+        model: useAi ? `${options.model ?? "google/gemini-3.6-flash"}${fromPool ? FREE_POOL_MARK : ""}` : "template",
       });
       if (error) throw new Error("analysis insert failed");
       await finish("done");
