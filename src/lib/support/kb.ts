@@ -1,7 +1,7 @@
 /** Facts the support assistant may use. Keep in step with the real product. */
 export const SUPPORT_KB = `
 Radar is an app that watches markets (crypto, FX, commodities, indices, stocks) and sends alerts with a short AI analysis when an asset moves unusually. It is an information tool, NOT investment advice.
-Plans: Free (watch 2 assets, alerts arrive 20 minutes after paid plans, balanced sensitivity), and paid plans Lite (5 assets), Plus (10), Pro (20), Pro Plus (30). Paid plans get alerts immediately, can choose alert sensitivity (only big moves / balanced / everything notable), and can add up to 3 own RSS news sources. New subscribers can get a free trial period; it is shown at checkout.
+Plans: Free (watch 2 assets, alerts arrive 20 minutes late, balanced sensitivity, 7 days of track record), Plus (watch 10 assets, alerts after about 5 minutes, choose sensitivity, 3 own RSS sources, 30 days of track record) and Pro (watch 30 assets, alerts first, 10 own RSS sources, 180 days of track record, a detailed weekly report and priority support). Plus costs 179 SEK/month and Pro 299 SEK/month (yearly = 10 months). New subscribers can get a free trial period; it is shown at checkout.
 Subscriptions are bought and managed on the website (Billing page), not inside the iOS app (for now). Yearly billing is cheaper than monthly.
 Market Pulse: a feed of notable moves for markets Radar follows, even assets you do not watch. You can hide assets from it. Free accounts see a teaser of each analysis.
 Track record (bottom of Market Pulse): after each flagged move Radar checks the price 1, 4 and 24 hours later and shows how often the move continued. It is statistics, not a forecast.

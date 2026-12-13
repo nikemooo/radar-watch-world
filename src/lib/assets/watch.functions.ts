@@ -36,10 +36,10 @@ export const setAssetWatch = createServerFn({ method: "POST" })
 /** The plan's asset limit, for the page to display. */
 export const getAssetLimit = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<{ limit: number; planKey: string; delayMinutes: number }> => {
+  .handler(async ({ context }): Promise<{ limit: number; planKey: string; delayMinutes: number; historyDays: number; isPro: boolean }> => {
     const userId = (context as { userId: string }).userId;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const [{ getEntitlements }, { watchLimit, deliveryDelayMs }] = await Promise.all([
+    const [{ getEntitlements }, { watchLimit, deliveryDelayMs, trackHistoryDays, isProPlan }] = await Promise.all([
       import("@/lib/billing/entitlements.server"),
       import("./plan-limits"),
     ]);
@@ -48,6 +48,8 @@ export const getAssetLimit = createServerFn({ method: "GET" })
       limit: e.isInternal ? 30 : watchLimit(e.planKey),
       planKey: e.planKey,
       delayMinutes: Math.round(deliveryDelayMs(e.planKey) / 60_000),
+      historyDays: trackHistoryDays(e.planKey),
+      isPro: isProPlan(e.planKey),
     };
   });
 
@@ -71,9 +73,7 @@ export const setAssetSensitivity = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-const MAX_CUSTOM_FEEDS = 3;
-
-/** Add a news source (RSS address). Paid plans only; max 3; address is validated. */
+/** Add a news source (RSS address). Paid plans only (Plus 3, Pro 10); address is validated. */
 export const addCustomFeed = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { url: string; label: string }) => ({
@@ -92,7 +92,8 @@ export const addCustomFeed = createServerFn({ method: "POST" })
     const e = await getEntitlements(db, userId);
     if (e.planKey === "free" && !e.isInternal) return { error: "paid_only" };
     const { count } = await db.from("custom_feeds").select("id", { count: "exact", head: true }).eq("user_id", userId);
-    if ((count ?? 0) >= MAX_CUSTOM_FEEDS) return { error: "limit" };
+    const { customFeedLimit } = await import("./plan-limits");
+    if ((count ?? 0) >= Math.max(customFeedLimit(e.planKey), e.isInternal ? 10 : 0)) return { error: "limit" };
     // Must actually look like a feed before we store it.
     try {
       const res = await fetch(checked.url, { redirect: "error", signal: AbortSignal.timeout(6000) });

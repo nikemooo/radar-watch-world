@@ -32,7 +32,7 @@ const COPY = {
     sources: "Sources",
     strength: "Strength",
     teaser: "The full analysis is part of the paid plans.",
-    trackTitle: "Track record, last 30 days",
+    trackTitle: (d: number) => `Track record, last ${d} days`,
     trackHint: "After each flagged move we check the price 1, 4 and 24 hours later. \"Continued\" means the price kept going in the same direction. This is statistics, not a forecast or advice.",
     trackNone: "Collecting data. Results appear after a few flagged moves.",
     trackRow: (h: string, n: number, k: number) => `${h} later: continued ${k} of ${n} times`,
@@ -47,7 +47,7 @@ const COPY = {
     sources: "Källor",
     strength: "Styrka",
     teaser: "Hela analysen ingår i betalplanerna.",
-    trackTitle: "Spårrekord, senaste 30 dagarna",
+    trackTitle: (d: number) => `Spårrekord, senaste ${d} dagarna`,
     trackHint: "Efter varje flaggad rörelse kontrollerar vi priset 1, 4 och 24 timmar senare. \"Fortsatte\" betyder att priset fortsatte åt samma håll. Det är statistik, inte en prognos eller rådgivning.",
     trackNone: "Samlar in data. Resultat visas efter några flaggade rörelser.",
     trackRow: (h: string, n: number, k: number) => `${h} senare: fortsatte ${k} av ${n} gånger`,
@@ -71,10 +71,11 @@ function Pulse() {
   const limitFn = useServerFn(getAssetLimit);
   const planQuery = useQuery({ queryKey: ["assets", "limit"], queryFn: () => limitFn() });
   const teaser = planQuery.data?.planKey === "free";
+  const historyDays = planQuery.data?.historyDays ?? 7;
   const track = useQuery({
-    queryKey: ["assets", "outcomes"],
+    queryKey: ["assets", "outcomes", historyDays],
     queryFn: async () => {
-      const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
+      const since = new Date(Date.now() - historyDays * 86_400_000).toISOString();
       const { data: rows } = await (supabase as any)
         .from("asset_outcomes")
         .select("direction, price_at, price_1h, price_4h, price_24h")
@@ -174,7 +175,7 @@ function Pulse() {
       )}
 
       <section className="space-y-2 rounded-lg border bg-card p-4">
-        <h2 className="text-sm font-medium">{c.trackTitle}</h2>
+        <h2 className="text-sm font-medium">{c.trackTitle(historyDays)}</h2>
         {(["1h", "4h", "24h"] as const).map((h) => {
           const r = summarise(track.data ?? [], h);
           return r.measured >= 3 ? (
