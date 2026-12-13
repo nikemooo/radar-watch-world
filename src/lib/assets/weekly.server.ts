@@ -64,13 +64,37 @@ export async function sendWeeklySummaries(db: Db, options: { now?: number } = {}
     }
     if (lines.length === 0) continue;
     const { getEntitlements } = await import("../billing/entitlements.server");
-    const { deliveryDelayMs } = await import("./plan-limits");
-    const delay = Math.round(deliveryDelayMs((await getEntitlements(db, userId)).planKey) / 60_000);
-    if (delay > 0) {
+    const { deliveryDelayMs, isProPlan } = await import("./plan-limits");
+    const planKey = (await getEntitlements(db, userId)).planKey;
+    const delay = Math.round(deliveryDelayMs(planKey) / 60_000);
+    if (isProPlan(planKey)) {
+      // Pro gets a fuller report: what the flagged moves did afterwards.
+      const { summarise } = await import("./outcomes");
+      const { data: outcomes } = await db
+        .from("asset_outcomes")
+        .select("direction, price_at, price_1h, price_4h, price_24h")
+        .in("asset_id", assetIds)
+        .gte("detected_at", weekAgo)
+        .limit(1000);
+      const rows = (outcomes ?? []) as import("./outcomes").OutcomeRow[];
+      if (rows.length > 0) {
+        lines.push(sv ? `Flaggade rörelser i veckan: ${rows.length}.` : `Flagged moves this week: ${rows.length}.`);
+        for (const h of ["1h", "4h", "24h"] as const) {
+          const r = summarise(rows, h);
+          if (r.measured >= 1) {
+            lines.push(
+              sv
+                ? `${h} senare fortsatte ${r.continued} av ${r.measured} rörelser åt samma håll.`
+                : `${h} later, ${r.continued} of ${r.measured} moves continued in the same direction.`,
+            );
+          }
+        }
+      }
+    } else if (delay > 0) {
       lines.push(
         sv
-          ? `Betalande användare fick varje notis ${delay} minuter före dig.`
-          : `Paying users received every alert ${delay} minutes before you.`,
+          ? `Pro-användare fick varje notis ${delay} minuter före dig.`
+          : `Pro users received every alert ${delay} minutes before you.`,
       );
     }
     const { error } = await db.from("alerts").insert({

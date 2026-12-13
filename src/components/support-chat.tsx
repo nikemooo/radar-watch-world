@@ -4,8 +4,10 @@ import { Bot } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useQuery } from "@tanstack/react-query";
 import { askSupport } from "@/lib/support/support.functions";
-import { LEGAL_CONTACT_EMAIL } from "@/components/legal-page";
+import { getAssetLimit } from "@/lib/assets/watch.functions";
+import { supportEmailFor } from "@/lib/support/contact";
 
 type Turn = { role: "user" | "assistant"; text: string };
 
@@ -36,6 +38,8 @@ export function SupportChat() {
   const { locale } = useI18n();
   const c = COPY[locale === "sv" ? "sv" : "en"];
   const ask = useServerFn(askSupport);
+  const limitFn = useServerFn(getAssetLimit);
+  const plan = useQuery({ queryKey: ["assets", "limit"], queryFn: () => limitFn() });
   const [turns, setTurns] = useState<Turn[]>([{ role: "assistant", text: c.hello }]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -77,7 +81,7 @@ export function SupportChat() {
         ))}
       </div>
       {escalate && (
-        <a className="text-sm font-medium text-primary underline" href={`mailto:${LEGAL_CONTACT_EMAIL}`}>{c.human}</a>
+        <a className="text-sm font-medium text-primary underline" href={`mailto:${supportEmailFor(plan.data?.isPro ?? false)}`}>{c.human}</a>
       )}
       <form
         className="flex gap-2"

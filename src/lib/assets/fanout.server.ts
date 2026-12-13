@@ -118,8 +118,8 @@ export async function deliverAnalyses(
           summary: `${sv ? a.summary_sv : a.summary_en}${
             deliveryDelayMs(plan) > 0
               ? sv
-                ? `\n\nLevererad ${Math.round(deliveryDelayMs(plan) / 60_000)} min efter betalande användare.`
-                : `\n\nDelivered ${Math.round(deliveryDelayMs(plan) / 60_000)} min after paying users.`
+                ? `\n\nLevererad ${Math.round(deliveryDelayMs(plan) / 60_000)} min efter Pro-användare.`
+                : `\n\nDelivered ${Math.round(deliveryDelayMs(plan) / 60_000)} min after Pro users.`
               : ""
           }`,
           what_changed: `${asset.name[sv ? "sv" : "en"]} ${pct} (${trig.price_from} → ${trig.price_to})`,

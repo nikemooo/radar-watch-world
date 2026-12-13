@@ -8,11 +8,11 @@ import { getAssetLimit } from "@/lib/assets/watch.functions";
 
 const COPY = {
   en: {
-    text: (m: number) => `Free alerts arrive ${m} minutes after paid plans. Paid plans get the analysis first.`,
+    text: (m: number) => `Free alerts arrive ${m} minutes late. Plus gets them after about 5 minutes, Pro first.`,
     cta: "See plans",
   },
   sv: {
-    text: (m: number) => `Gratis-notiser kommer ${m} minuter efter betalplanerna. Betalande får analysen först.`,
+    text: (m: number) => `Gratis-notiser kommer ${m} minuter sent. Plus får dem efter ca 5 minuter, Pro först.`,
     cta: "Se planer",
   },
 };

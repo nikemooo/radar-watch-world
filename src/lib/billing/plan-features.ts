@@ -4,6 +4,7 @@
  * facts in its own words.
  */
 import type { TranslationKey, TranslateVars } from "@/lib/i18n";
+import { customFeedLimit, deliveryDelayMs, isProPlan, trackHistoryDays, watchLimit } from "@/lib/assets/plan-limits";
 
 export type Translate = (key: TranslationKey, vars?: TranslateVars) => string;
 
@@ -29,26 +30,21 @@ export function formatHistory(days: number, t: Translate): string {
   return days >= 365 ? t("plan.feature.historyYear") : t("plan.feature.history", { days });
 }
 
-function detailKey(level: string): TranslationKey {
-  if (level === "priority") return "plan.feature.detail.priority";
-  if (level === "limited") return "plan.feature.detail.limited";
-  return "plan.feature.detail.standard";
-}
-
 /** The localized bullet list shown on the pricing and billing cards. */
 export function planFeatures(plan: PlanShape, t: Translate): string[] {
-  const bullets: string[] = [
-    t("plan.feature.radars", { count: plan.max_radars }),
-    t("plan.feature.sweeps", { interval: formatSweepInterval(plan.min_check_interval_minutes, t) }),
-    plan.max_alerts_per_month === null
-      ? t("plan.feature.alertsUnlimited")
-      : t("plan.feature.alertsLimited", { count: plan.max_alerts_per_month }),
-    t(detailKey(plan.detail_fetch_level)),
-  ];
-
-  if (plan.detail_fetch_level === "limited") bullets.push(t("plan.feature.changeDetection"));
-  else bullets.push(t("plan.feature.baseline"));
-
-  bullets.push(formatHistory(plan.history_days, t));
+  const key = plan.key;
+  const delay = Math.round(deliveryDelayMs(key) / 60_000);
+  const bullets: string[] = [t("plan.a.watch", { count: watchLimit(key) })];
+  if (key === "free") bullets.push(t("plan.a.speed.free", { minutes: delay }));
+  else if (delay > 0) bullets.push(t("plan.a.speed.plus", { minutes: delay }));
+  else bullets.push(t("plan.a.speed.pro"));
+  bullets.push(t("plan.a.pulse"));
+  if (key !== "free") {
+    bullets.push(t("plan.a.sensitivity"));
+    bullets.push(t("plan.a.sources", { count: customFeedLimit(key) }));
+  }
+  bullets.push(t("plan.a.track", { days: trackHistoryDays(key) }));
+  bullets.push(isProPlan(key) ? t("plan.a.weeklyPro") : t("plan.a.weeklyBasic"));
+  if (isProPlan(key)) bullets.push(t("plan.a.priority"));
   return bullets;
 }
