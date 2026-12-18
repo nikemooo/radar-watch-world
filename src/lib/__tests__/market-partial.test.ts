@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { runMarketCycle } from "../market/engine.server";
@@ -79,6 +79,9 @@ const radar = {
   raw_request: "USD/EUR",
 } as unknown as Database["public"]["Tables"]["radars"]["Row"];
 beforeEach(() => {
+  // Fixtures are dated 2026-12-07; pin the clock so the 7-day news window does not drift with real time.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-07T01:00:00Z"));
   updates.length = 0;
   vi.clearAllMocks();
   refine.mockImplementation(async (value) => value);
@@ -115,6 +118,9 @@ beforeEach(() => {
     costEstimate: 0,
   });
   chat.mockRejectedValue(new AiGatewayError(402, "Not enough credits"));
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 describe("partial market analysis regression", () => {
   it("budget denial is partial and never advances successful-sweep or news timestamps", async () => {
